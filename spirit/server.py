@@ -1384,7 +1384,7 @@ def setup_get(h, spirit):
         body = (HERE / "97kobolab-logo.png").read_bytes()
         h.send_response(200)
         h.send_header("Content-Type", "image/png")
-        h.send_header("Cache-Control", "max-age=86400")
+        h.send_header("Cache-Control", "no-cache")
         h.end_headers()
         return h.wfile.write(body)
     if path.startswith("/fonts/"):
