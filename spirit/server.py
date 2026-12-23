@@ -915,11 +915,14 @@ def make_handler(spirit):
                 wake = self.headers.get("X-Wake") == "1"
                 for p in spirit.talk(self.client_address[0], pcm, wake):
                     self.wfile.write(p)
-                if FACES["boards"].get(self.client_address[0]) == FACES["version"]:
+                ip, v = self.client_address[0], FACES["version"]
+                if ip not in FACES["boards"] or FACES["boards"][ip] == v or FACES.setdefault("asked", {}).get(ip) == v:
                     self.wfile.write(packet("Z"))
                 else:
                     # Ending without Z makes the board reconnect, and reconnecting loads the faces again.
-                    print(f"  (sending the new faces to the board at {self.client_address[0]})")
+                    # Only once per change, so a board that can't reload never gets stuck in a loop.
+                    FACES["asked"][ip] = v
+                    print(f"  (sending the new faces to the board at {ip})")
             except (BrokenPipeError, ConnectionResetError):
                 print("  (interrupted)")
     return Handler
