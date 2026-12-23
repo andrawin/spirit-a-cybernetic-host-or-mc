@@ -10,6 +10,7 @@ import base64, io, json, re, time, urllib.error, urllib.request, wave
 API = "https://generativelanguage.googleapis.com/v1beta"
 _models = {}
 _voice_shape = {}
+_no_quota = set()          # models this key has no free quota for (Google says 429 "quota")
 
 
 def _post(key, path, body, timeout=40, stream=False):
@@ -19,6 +20,9 @@ def _post(key, path, body, timeout=40, stream=False):
         try:
             return urllib.request.urlopen(req, timeout=timeout)
         except urllib.error.HTTPError as e:
+            e.body = e.read()
+            if e.code == 429 and b"quota" in e.body.lower():
+                raise                     # out of quota: waiting won't help, try another model
             if e.code in (429, 500, 503) and n < 2:
                 print(f"  (Gemini busy ({e.code}), trying again)")
                 time.sleep(0.8 * (n + 1))
@@ -28,7 +32,8 @@ def _post(key, path, body, timeout=40, stream=False):
 
 def error_text(e):
     try:
-        return f"Gemini said {e.code}: " + json.loads(e.read())["error"]["message"][:240]
+        body = getattr(e, "body", None) or e.read()
+        return f"Gemini said {e.code}: " + json.loads(body)["error"]["message"][:240]
     except Exception:
         return f"Gemini error: {e}"
 
@@ -48,22 +53,35 @@ def _version(name):
     return tuple(int(x) for x in re.findall(r"\d+", name)[:3]) or (0,)
 
 
+def candidates(key, kind):
+    """Models for a job, best first: newest Flash before Flash-Lite, stable before preview."""
+    names = [n for n in models(key) if n not in _no_quota]
+    skip = ("image", "live", "embedding", "audio", "native", "exp", "computer", "robotics", "translate")
+    if kind == "tts":
+        pool = [n for n in names if "tts" in n and "pro" not in n]
+        rank = lambda n: ("lite" not in n, _version(n), "preview" not in n)
+    else:
+        pool = [n for n in names if "flash" in n and "tts" not in n and not any(s in n for s in skip)]
+        rank = lambda n: ("lite" in n, _version(n), "preview" not in n)
+    return sorted(pool, key=rank, reverse=True)
+
+
 def pick(key, kind, wanted="auto"):
     """kind is 'text' or 'tts'. A name other than 'auto' is used as it is."""
     if wanted and wanted != "auto":
         return wanted
-    names = models(key)
-    skip = ("image", "live", "embedding", "audio", "native", "exp", "computer", "robotics", "translate")
-    if kind == "tts":
-        pool = [n for n in names if "tts" in n and "pro" not in n]
-    else:
-        pool = [n for n in names if "flash" in n and "tts" not in n and not any(s in n for s in skip)]
-        lite = [n for n in pool if "lite" in n]
-        pool = lite or pool
+    pool = candidates(key, kind)
     if not pool:
-        raise RuntimeError(f"Your Gemini key has no {kind} model available.")
-    # newest version first; a stable name beats a preview of the same version
-    return sorted(pool, key=lambda n: (_version(n), "preview" not in n))[-1]
+        raise RuntimeError(f"Your Gemini key has no {kind} model with free quota left.")
+    return pool[0]
+
+
+class NoQuota(RuntimeError):
+    """This key has no free quota left for this model."""
+
+
+def out_of_quota(e):
+    return getattr(e, "code", 0) == 429 and b"quota" in (getattr(e, "body", b"") or b"").lower()
 
 
 def chat(key, model, system, history, max_tokens=220):
@@ -92,6 +110,8 @@ def chat(key, model, system, history, max_tokens=220):
             return
         except urllib.error.HTTPError as e:
             msg = error_text(e)
+            if out_of_quota(e):
+                raise NoQuota(msg)
             if attempt == 1 and e.code == 400 and "think" in msg.lower():
                 cfg = body["generationConfig"]
                 cfg.pop("thinkingConfig")
@@ -112,6 +132,8 @@ def transcribe(key, model, wav_bytes, languages="English or Indonesian, sometime
     try:
         r = _post(key, f"models/{model}:generateContent", body, 30)
     except urllib.error.HTTPError as e:
+        if out_of_quota(e):
+            raise NoQuota(error_text(e))
         if e.code == 400 and "think" in error_text(e).lower():
             body["generationConfig"].pop("thinkingConfig")
             r = _post(key, f"models/{model}:generateContent", body, 30)
@@ -146,6 +168,8 @@ def speak(key, model, voice, text, style=None):
             if e.code != 400:
                 break
     if r is None:
+        if out_of_quota(last):
+            raise NoQuota(error_text(last))
         raise RuntimeError(error_text(last))
     with r:
         data = json.load(r)
@@ -156,3 +180,21 @@ def speak(key, model, voice, text, style=None):
             return w.readframes(w.getnframes()), w.getframerate()
     rate = int((re.search(r"rate=(\d+)", inline.get("mimeType", "")) or [0, 24000])[1])
     return raw, rate
+
+
+def run(key, kind, wanted, job, log=print):
+    """Call job(model) with the best model, moving down the list when one is out of free quota.
+    Returns (result, model used)."""
+    tried = []
+    while True:
+        model = pick(key, kind, wanted)
+        try:
+            return job(model), model
+        except NoQuota as e:
+            if wanted and wanted != "auto":
+                raise RuntimeError(f"{e} (pinned model {model}; set it to auto to let it switch)")
+            _no_quota.add(model)
+            tried.append(model)
+            log(f"  (Gemini {model} has no free quota on this key, trying another model)")
+            if len(tried) > 6:
+                raise

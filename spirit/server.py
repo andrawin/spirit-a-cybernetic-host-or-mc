@@ -141,11 +141,20 @@ def ask_gemini(history):
     key = env_key("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not set")
-    try:
-        model = gemini.pick(key, "text", CHARACTER.get("model"))
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(gemini.error_text(e))
-    yield from gemini.chat(key, model, system_prompt(), history)
+    wanted, system = CHARACTER.get("model"), system_prompt()
+    while True:                          # move to another model if this one has no free quota
+        try:
+            model = gemini.pick(key, "text", wanted)
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(gemini.error_text(e))
+        try:
+            yield from gemini.chat(key, model, system, history)
+            return
+        except gemini.NoQuota:
+            if wanted and wanted != "auto":
+                raise
+            gemini._no_quota.add(model)
+            print(f"  (Gemini {model} has no free quota on this key, trying another model)")
 
 
 def ask_claude(history):
@@ -536,7 +545,9 @@ class Ears:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE)
             w.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
         try:
-            return self.fix_name(gemini.transcribe(self.key, self.gemini, buf.getvalue()))
+            text, self.gemini = gemini.run(self.key, "text", CHARACTER.get("model"),
+                                           lambda m: gemini.transcribe(self.key, m, buf.getvalue()))
+            return self.fix_name(text)
         except (OSError, RuntimeError) as e:
             print(f"  Gemini hearing problem: {str(e)[:160]}")
             return ""
@@ -660,8 +671,10 @@ class Mouth:
             if self.engine == "gemini":
                 import gemini
                 try:
-                    raw, rate = gemini.speak(self.key, self.tts, CHARACTER.get("voice", "Leda"), text,
-                                             CHARACTER.get("voice_style") or None)
+                    (raw, rate), self.tts = gemini.run(
+                        self.key, "tts", CHARACTER.get("tts_model"),
+                        lambda m: gemini.speak(self.key, m, CHARACTER.get("voice", "Leda"), text,
+                                               CHARACTER.get("voice_style") or None))
                     return resample(np.frombuffer(raw, "<i2").astype(np.float32), rate * pitch)
                 except (OSError, RuntimeError, KeyError, IndexError) as e:
                     print(f"  VOICE PROBLEM: Gemini {str(e)[:160]}")
