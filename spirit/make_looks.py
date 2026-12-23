@@ -21,7 +21,7 @@ LOOKS = {
         "skin": "#a8703f", "skin_dark": "#875628", "hair": "#18c6c0", "hair_dark": "#0b7f80",
         "eyes": "#f4a51c", "wires": ["#ff3b6b", "#18c6c0", "#ffd23f", "#9a5cff"],
         "style": "swept", "extra": "monocle",
-        "voice": {"local": "am_puck", "pitch": 1.0, "speed": 1.05, "cloud": "Liam"},
+        "voice": {"local": "am_puck", "pitch": 1.0, "speed": 1.05, "cloud": "Liam", "gemini": "Puck"},
     },
     "static": {
         "name": "Static", "pronouns": "they/them",
@@ -29,7 +29,7 @@ LOOKS = {
         "skin": "#d6a274", "skin_dark": "#b07d50", "hair": "#a6e22e", "hair_dark": "#5f8f12",
         "eyes": "#b45cff", "wires": ["#b45cff", "#a6e22e", "#ff8bd1", "#3fd5ff"],
         "style": "bob", "extra": "antenna",
-        "voice": {"local": "af_sky+am_puck", "pitch": 1.0, "speed": 1.05, "cloud": "River"},
+        "voice": {"local": "af_sky+am_puck", "pitch": 1.0, "speed": 1.05, "cloud": "River", "gemini": "Zephyr"},
     },
 }
 

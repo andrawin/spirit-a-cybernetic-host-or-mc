@@ -1,16 +1,11 @@
-# Pocket spirit: reference
-
-The quick start is in the [main README](../README.md). This page has the details.
+# Pocket spirit
 
 A small talking character. The board is its ears, mouth and face. Your laptop is
 its brain, so after the first setup it works with the internet unplugged.
 
-Board -> Whisper (hears) -> Ollama (thinks) -> Kokoro (speaks) -> board
+Board -> Whisper (hears) -> Ollama (thinks) -> Piper (speaks) -> board
 
 ## 1. Laptop (do this at home, the downloads are several GB)
-
-The installers in the main folder (`install-mac.command`, `install-windows.bat`) do all of this.
-By hand:
 
 1. Install Ollama from https://ollama.com and open it.
 2. Install uv: `brew install uv` (Mac), or see https://docs.astral.sh/uv
@@ -43,11 +38,7 @@ uv run --no-project python server.py
 
 ## 2. Board
 
-Flashing replaces whatever is on the board, XiaoZhi included. The easy ways use the ready-made
-firmware in `docs/spirit-esp32s3.bin`: the web flasher (https://andrawin.github.io/spirit-a-cybernetic-host-or-mc/,
-Chrome or Edge), or `flash-mac.command` / `flash-windows.bat`.
-
-To build it yourself, for example after changing the sketch:
+Uploading replaces whatever is on the board, XiaoZhi included.
 
 1. In Arduino IDE, install the **esp32** board package by Espressif.
 2. Library Manager: install **Adafruit GFX Library**,
@@ -197,8 +188,8 @@ opens a page in your browser (http://127.0.0.1:5197) where you can:
 - edit her character, voice, speed and pitch
 - write notes she looks things up in (events, the space, anything)
 - swap her faces with your own PNGs
-- set up the clouds under Cloud setup: Claude and ElevenLabs keys for Cloud 1 (saved in
-  .env, never shown again), and the XiaoZhi device code for Cloud 2
+- set up the clouds under Cloud setup: Claude and ElevenLabs keys for Cloud 1, the XiaoZhi device
+  code for Cloud 2, and a Gemini key and voice for Cloud 3 (keys go in .env, never shown again)
 - watch the live log
 
 The page only opens on the laptop running the spirit, so nobody else on the
@@ -222,3 +213,20 @@ character.json too, e.g. `"voice": "af_sky*0.6+am_puck*0.4"`.
 The Neon and Static faces are drawn by `make_looks.py`. Change the colours at the top and run
 `python make_looks.py` to redraw them, or copy a folder in `looks/` and drop in your own PNGs
 (one per mood, plus `_talk` versions).
+
+
+## Cloud 3: Gemini
+
+Free with your own key, and unlike Cloud 2 it uses your character, notes and Wikipedia.
+Gemini hears (Flash-Lite), thinks (Flash-Lite) and speaks (Flash TTS, 30 voices).
+
+1. Get a key at https://aistudio.google.com: **Get API key → Create API key**.
+2. On the setup page: **Cloud setup → Cloud 3**, paste the key, pick a voice, then **Switch to Cloud 3**.
+
+The server asks the API which models your key can use and picks the newest Flash-Lite and
+Flash TTS. To pin them, add to character.json:
+
+    "gemini": {"model": "gemini-3.5-flash-lite", "tts_model": "gemini-3.8-flash-tts", "voice": "Leda"}
+
+Each look has its own Gemini voice: KORA Leda (youthful), Neon Puck (upbeat), Static Zephyr (bright).
+On the free tier Google uses what you send to improve its products, and people may review it.

@@ -118,11 +118,11 @@ talk and let go when you're done. The two buttons beside the screen are volume u
 | --- | --- |
 | Home | Conversations, reply times and moods |
 | Talk | Type to your spirit and hear it, without the board |
-| Mode | **Local** (free, offline) · **Cloud 1** (Claude + ElevenLabs, your paid keys) · **Cloud 2** (XiaoZhi, free) |
+| Mode | **Local** (free, offline) · **Cloud 1** (Claude + ElevenLabs, your paid keys) · **Cloud 2** (XiaoZhi, free) · **Cloud 3** (Gemini, free with a Google AI Studio key) |
 | Character | Name, personality, what it knows, example lines, languages |
 | Knowledge | Notes it looks things up in, like your events |
 | Look & voice | KORA (she/her), Neon (he/him) or Static (they/them), or your own faces |
-| Cloud setup | Keys for Cloud 1, the device code for Cloud 2 |
+| Cloud setup | Keys for Cloud 1, the device code for Cloud 2, the key and voice for Cloud 3 |
 | Log | What it hears and says, live |
 
 Details, wiring, troubleshooting and the file formats are in [spirit/README.md](spirit/README.md).
@@ -139,7 +139,8 @@ Details, wiring, troubleshooting and the file formats are in [spirit/README.md](
 ## Privacy
 
 In Local mode nothing leaves the laptop. Cloud 1 sends audio to ElevenLabs and text to Anthropic;
-Cloud 2 sends audio to XiaoZhi's servers in China. Keys stay in `spirit/.env`, and conversations
+Cloud 2 sends audio to XiaoZhi's servers in China; Cloud 3 sends audio and text to Google, which uses
+free-tier data to improve its products. Keys stay in `spirit/.env`, and conversations
 are kept in `spirit/.history.jsonl` for the dashboard; both stay on your laptop and out of git.
 
 ## Credits

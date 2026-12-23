@@ -142,7 +142,7 @@
   .src { font-size: 12px; color: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
 
   /* mode cards */
-  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
   .mode { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
   .mode:hover { border-color: var(--faint); }
   .mode.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -268,6 +268,7 @@
         <button data-mode="local" title="Whisper + Ollama + Kokoro, on this laptop"><span class="dot"></span>Local</button>
         <button data-mode="cloud" title="Claude + ElevenLabs, paid"><span class="dot"></span>Cloud 1</button>
         <button data-mode="xiaozhi" title="XiaoZhi (xiaozhi.me), free"><span class="dot"></span>Cloud 2</button>
+        <button data-mode="gemini" title="Gemini, free tier key"><span class="dot"></span>Cloud 3</button>
       </div>
       <span class="pill"><span class="dot" id="boardDot"></span><span id="boardText">No board</span></span>
     </header>
@@ -349,6 +350,8 @@
             <small>Claude + ElevenLabs. Paid, uses your own keys.</small><dl class="stack" id="stackCloud"></dl><span class="need" id="needCloud"></span></button>
           <button class="mode" data-mode="xiaozhi"><span class="t"><span class="dot"></span>Cloud 2<span class="act">Active</span></span>
             <small>XiaoZhi (xiaozhi.me). Free.</small><dl class="stack" id="stackXz"></dl><span class="need" id="needXz"></span></button>
+          <button class="mode" data-mode="gemini"><span class="t"><span class="dot"></span>Cloud 3<span class="act">Active</span></span>
+            <small>Gemini. Free with a Google AI Studio key.</small><dl class="stack" id="stackGem"></dl><span class="need" id="needGem"></span></button>
         </div>
       </div>
 
@@ -366,7 +369,7 @@
           <label>Example lines <i>one per line: what someone says → the reply</i></label><textarea id="c_examples" class="mono" rows="4"></textarea>
           <div class="row">
             <div><label>Language, Local mode</label><input type="text" id="c_lang"></div>
-            <div><label>Language, Cloud mode</label><input type="text" id="c_cloudlang"></div>
+            <div><label>Language, Cloud 1 and 3</label><input type="text" id="c_cloudlang"></div>
           </div>
           <label>Misheard as <i>comma separated</i></label><input type="text" id="c_misheard">
           <div class="row">
@@ -433,6 +436,22 @@
             </div>
           </div>
           <div class="card">
+            <h3>Cloud 3 · Gemini</h3>
+            <div class="sub">Free tier, with your own key. Hears, thinks and speaks through Google's Gemini API.</div>
+            <div class="pad">
+              <label>Gemini API key <span class="keystate" id="ks_GEMINI_API_KEY"></span></label>
+              <div class="keyrow"><input type="password" id="k_GEMINI_API_KEY" placeholder="AIza..." autocomplete="off"><button class="btn" data-key="GEMINI_API_KEY">Save</button></div>
+              <label>Voice <i>30 to choose from; the look sets one too</i></label>
+              <div class="keyrow"><select id="gemVoice"></select><button class="btn" id="gemVoiceSave">Save</button></div>
+              <ol class="steps">
+                <li>Go to aistudio.google.com, sign in with a Google account and choose <b>Get API key</b> → <b>Create API key</b>. No card needed.</li>
+                <li>Paste it above and save, then switch to Cloud 3.</li>
+              </ol>
+              <p class="meta" style="margin-top:10px">The free tier has daily limits that are plenty for one spirit. On the free tier, Google uses what you send to improve its products and people may review it, so keep private things to Local mode.</p>
+              <div class="actions"><button class="btn out" data-go="gemini">Switch to Cloud 3</button><button class="btn out" id="gemHear">Hear this voice</button><span class="saved" id="gemSaved">Saved</span></div>
+            </div>
+          </div>
+          <div class="card">
             <h3>Cloud 2 · XiaoZhi</h3>
             <div class="sub">Free. No keys: this laptop registers itself as a XiaoZhi device.</div>
             <div class="pad">
@@ -472,7 +491,7 @@
 <script>
 const $ = id => document.getElementById(id);
 let S = null, ST = null, charLoaded = false, logAfter = 0, currentNote = null, faceTarget = null, lastMood = "", metric = "day";
-const MODES = { local: "Local", cloud: "Cloud 1", xiaozhi: "Cloud 2" };
+const MODES = { local: "Local", cloud: "Cloud 1", xiaozhi: "Cloud 2", gemini: "Cloud 3" };
 
 async function api(path, body, raw) {
   const opt = body === undefined ? {} : { method: "POST", headers: { "X-Spirit": "1",
@@ -529,6 +548,7 @@ async function refresh() {
   const needs = {
     needLocal: !S.ollama ? ["bad", "Open the Ollama app"] : !hasModel ? ["bad", `Run: ollama pull ${model}`] : ["ok", `Ready · ${model}`],
     needCloud: k.ANTHROPIC_API_KEY && k.ELEVENLABS_API_KEY ? ["ok", "Ready · both keys saved"] : ["bad", "Add your keys under Cloud setup"],
+    needGem: k.GEMINI_API_KEY ? ["ok", "Ready · key saved"] : ["bad", "Add your key under Cloud setup"],
     needXz: X.connected ? ["ok", "Connected"] : X.added ? ["ok", "Set up · click to connect"] : ["bad", "Set up under Cloud setup first"],
   };
   for (const [id, [c, t]] of Object.entries(needs)) $(id).innerHTML = `<span class="dot ${c}"></span>${esc(t)}`;
@@ -548,6 +568,11 @@ async function refresh() {
       ["Your voice", "Sent to XiaoZhi's servers in China"],
       ["Needs", "Internet, a free xiaozhi.me account, the laptop added once with a 6-digit code. Unofficial link, can break if XiaoZhi changes"]],
   };
+  const gm = { ...S.gemini_defaults, ...(ch.gemini || {}) };
+  stacks.stackGem = [["Hears", "Gemini Flash-Lite"], ["Thinks", "Gemini Flash-Lite <i>(newest your key offers)</i>"],
+    ["Speaks", `Gemini TTS <i>${esc(gm.voice)}, ${S.gemini_voices[gm.voice] || ""}</i>`], ["Knows", "Character, notes, offline Wikipedia"],
+    ["Personality", "Character page, Cloud language mix"], ["Cost", "Free tier, daily limits"],
+    ["Your voice", "Sent to Google, which uses free-tier data to improve its products"], ["Needs", "Internet and a Gemini API key"]];
   for (const [id, rows] of Object.entries(stacks)) $(id).innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("");
 
   const L = S.last || {}, mood = L.mood || "neutral";
@@ -560,6 +585,7 @@ async function refresh() {
     ["Board", S.board ? `${S.board} · ${ago(S.board_seen)}` : "not connected yet", S.board && S.board_seen < 600 ? "ok" : ""],
     ["Ollama", S.ollama ? `running · ${S.models.length} models` : "not running", S.ollama ? "ok" : ""],
     ["Cloud 1 keys", `${Object.values(k).filter(Boolean).length} of 2 saved`, k.ANTHROPIC_API_KEY && k.ELEVENLABS_API_KEY ? "ok" : ""],
+    ["Cloud 3 key", k.GEMINI_API_KEY ? "saved" : "not set", k.GEMINI_API_KEY ? "ok" : ""],
     ["Cloud 2 (XiaoZhi)", X.connected ? "connected" : X.added ? "set up" : "not set up", X.connected || X.added ? "ok" : ""],
     ["Notes", `${S.notes.length} files`, S.notes.length ? "ok" : ""],
     ["Offline Wikipedia", S.wiki.length ? S.wiki.join(", ") : "none", S.wiki.length ? "ok" : ""],
@@ -579,6 +605,11 @@ async function refresh() {
   $("sayGo").disabled = S.mode === "xiaozhi";
   for (const n of Object.keys(k)) { const el = $("ks_" + n); el.textContent = k[n] ? "Saved ✓" : "Not set"; el.className = "keystate " + (k[n] ? "ok" : "no"); }
   if (!charLoaded) { fillCharacter(S.character); charLoaded = true; }
+  if (!$("gemVoice").options.length || $("gemVoice").dataset.look !== S.look) {
+    const cur = (S.character.gemini || {}).voice || S.gemini_defaults.voice;
+    $("gemVoice").innerHTML = Object.entries(S.gemini_voices).map(([n, d]) => `<option value="${n}"${n === cur ? " selected" : ""}>${n} · ${d}</option>`).join("");
+    $("gemVoice").dataset.look = S.look;
+  }
   renderNotes(); renderFaces(); renderLooks();
   $("wiki").textContent = S.wiki.length ? `Offline Wikipedia: ${S.wiki.join(", ")}` : "No offline Wikipedia yet. Put a .zim file in the wiki folder (see wiki/README.txt).";
 }
@@ -739,7 +770,7 @@ $("noteSave").onclick = async () => {
 
 // ---------------------------------------------------------------- looks
 function renderLooks() {
-  const key = S.look + "|" + S.looks.map(l => l.id).join(",") + "|" + S.character.voice + "|" + JSON.stringify(S.character.cloud || {});
+  const key = S.look + "|" + S.looks.map(l => l.id).join(",") + "|" + S.character.voice + "|" + JSON.stringify(S.character.cloud || {}) + JSON.stringify(S.character.gemini || {});
   if ($("lookGrid").dataset.key === key) return;
   $("lookGrid").dataset.key = key;
   $("lookGrid").innerHTML = S.looks.map(l => {
@@ -750,7 +781,8 @@ function renderLooks() {
       <div class="body"><div class="t">${esc(l.name)}<span class="pr">${esc(l.pronouns || "")}</span></div>
         <div class="about">${esc(l.about || "")}</div>
         <dl><dt>Local voice</dt><dd>${esc(local || "–")}${(on ? S.character.voice_pitch : v.pitch) && (on ? S.character.voice_pitch : v.pitch) != 1 ? ` · pitch ${on ? S.character.voice_pitch : v.pitch}` : ""}</dd>
-          <dt>Cloud 1 voice</dt><dd>ElevenLabs ${esc(cloud || "–")}</dd></dl>
+          <dt>Cloud 1 voice</dt><dd>ElevenLabs ${esc(cloud || "–")}</dd>
+          <dt>Cloud 3 voice</dt><dd>Gemini ${esc((on ? (S.character.gemini || {}).voice : v.gemini) || S.gemini_defaults.voice)}</dd></dl>
         <div class="actions">${on ? `<button class="btn" disabled>In use</button><button class="btn out" onclick="hearLook()">Hear it</button>`
           : `<button class="btn out" onclick="useLook('${esc(l.id)}')">Use this look</button>`}</div>
       </div></div>`;
@@ -797,6 +829,17 @@ $("xzReset").onclick = async () => {
   if (!confirm("Forget this device? Next time you connect Cloud 2 you'll get a new code to add in the xiaozhi.me console.")) return;
   try { await api("/api/xiaozhi", { action: "reset" }); flash($("xzSaved"), "Forgotten. Connect again for a new code."); refresh(); }
   catch (e) { flash($("xzSaved"), e.message, true); }
+};
+
+$("gemVoiceSave").onclick = async () => {
+  try { const c = JSON.parse(JSON.stringify(S.character)); c.gemini = { ...(c.gemini || {}), voice: $("gemVoice").value };
+    await api("/api/character", { character: c }); charLoaded = false; flash($("gemSaved"), "Saved"); refresh(); }
+  catch (e) { flash($("gemSaved"), e.message, true); }
+};
+$("gemHear").onclick = async () => {
+  if (S.mode !== "gemini") { flash($("gemSaved"), "Switch to Cloud 3 first", true); return; }
+  try { const r = await api("/api/voice", { text: `Hey, I'm ${S.character.name}. Selamat datang di 97KoboLab!` }); $("speak").checked = true; play(r.audio); }
+  catch (e) { flash($("gemSaved"), e.message, true); }
 };
 
 // ---------------------------------------------------------------- keys

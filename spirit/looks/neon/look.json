@@ -6,6 +6,7 @@
     "local": "am_puck",
     "pitch": 1.0,
     "speed": 1.05,
-    "cloud": "Liam"
+    "cloud": "Liam",
+    "gemini": "Puck"
   }
 }

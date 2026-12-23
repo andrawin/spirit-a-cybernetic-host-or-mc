@@ -80,6 +80,18 @@ CLOUD = {"brain": "claude", "model": "claude-haiku-5-5", "voice_engine": "eleven
                             "at least two languages")}
 
 
+GEMINI = {"brain": "gemini", "model": "auto", "voice_engine": "gemini", "voice": "Leda", "tts_model": "auto",
+          "ears_engine": "gemini", "max_sentences": 3, "reply_language": CLOUD["reply_language"]}
+GEMINI_VOICES = {   # Gemini's prebuilt voices and the character Google gives each
+    "Zephyr": "bright", "Puck": "upbeat", "Charon": "informative", "Kore": "firm", "Fenrir": "excitable",
+    "Leda": "youthful", "Orus": "firm", "Aoede": "breezy", "Callirrhoe": "easy-going", "Autonoe": "bright",
+    "Enceladus": "breathy", "Iapetus": "clear", "Umbriel": "easy-going", "Algieba": "smooth", "Despina": "smooth",
+    "Erinome": "clear", "Algenib": "gravelly", "Rasalgethi": "informative", "Laomedeia": "upbeat",
+    "Achernar": "soft", "Alnilam": "firm", "Schedar": "even", "Gacrux": "mature", "Pulcherrima": "forward",
+    "Achird": "friendly", "Zubenelgenubi": "casual", "Vindemiatrix": "gentle", "Sadachbia": "lively",
+    "Sadaltager": "knowledgeable", "Sulafat": "warm"}
+
+
 def env_key(name):
     """Read an API key from the .env file next to this script, or else from the environment."""
     import os
@@ -119,7 +131,21 @@ def api_error(e, who):
 def ask(history):
     if CHARACTER.get("brain") == "claude":
         return ask_claude(history)
+    if CHARACTER.get("brain") == "gemini":
+        return ask_gemini(history)
     return ask_ollama(history)
+
+
+def ask_gemini(history):
+    import gemini
+    key = env_key("GEMINI_API_KEY")
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY is not set")
+    try:
+        model = gemini.pick(key, "text", CHARACTER.get("model"))
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(gemini.error_text(e))
+    yield from gemini.chat(key, model, system_prompt(), history)
 
 
 def ask_claude(history):
@@ -189,7 +215,7 @@ def ask_ollama(history):
 
 def warm_brain():
     """Load the model into memory now, so the first answer isn't slow."""
-    if CHARACTER.get("brain") == "claude":
+    if CHARACTER.get("brain") in ("claude", "gemini"):
         return
     body = {"model": CHARACTER["model"], "prompt": "hi", "stream": False, "keep_alive": "2h",
             "options": {"num_predict": 1}}
@@ -413,6 +439,19 @@ def intro(html):
 
 class Ears:
     def __init__(self):
+        self.gemini = None
+        if CHARACTER.get("ears_engine") == "gemini":
+            import gemini
+            self.key = env_key("GEMINI_API_KEY")
+            if not self.key:
+                raise RuntimeError("Gemini key missing. Add it under Cloud setup.")
+            try:
+                self.gemini = gemini.pick(self.key, "text", CHARACTER.get("model"))
+            except urllib.error.HTTPError as e:
+                raise RuntimeError(gemini.error_text(e))
+            self.model = None
+            print(f"Ears: Gemini {self.gemini}")
+            return
         if CHARACTER.get("ears_engine") == "scribe":
             self.key = env_key("ELEVENLABS_API_KEY")
             if not self.key:
@@ -448,6 +487,8 @@ class Ears:
             return ""
         else:
             audio = audio * min(0.9 / peak, 20)
+        if self.gemini:
+            return self.gemini_listen(audio)
         if self.model is None:
             return self.scribe(audio)
         name = re.sub(r"\d+$", "", CHARACTER["name"])
@@ -486,6 +527,18 @@ class Ears:
             return self.fix_name(text)
         except OSError as e:
             print(f"  Scribe problem: {e}")
+            return ""
+
+    def gemini_listen(self, audio):
+        import gemini, io, wave
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE)
+            w.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
+        try:
+            return self.fix_name(gemini.transcribe(self.key, self.gemini, buf.getvalue()))
+        except (OSError, RuntimeError) as e:
+            print(f"  Gemini hearing problem: {str(e)[:160]}")
             return ""
 
     def fix_name(self, text):
@@ -527,6 +580,16 @@ class Mouth:
             if not (model.exists() and voices.exists()):
                 raise RuntimeError("Kokoro voice files missing in the voices folder. See 'Voice' in the README.")
             self.kokoro = Kokoro(str(model), str(voices))
+        elif self.engine == "gemini":
+            import gemini
+            self.key = env_key("GEMINI_API_KEY")
+            if not self.key:
+                raise RuntimeError("Gemini key missing. Add it under Cloud setup.")
+            try:
+                self.tts = gemini.pick(self.key, "tts", CHARACTER.get("tts_model"))
+            except urllib.error.HTTPError as e:
+                raise RuntimeError(gemini.error_text(e))
+            print(f"Voice: Gemini {self.tts}, {CHARACTER.get('voice')}")
         elif self.engine == "elevenlabs":
             self.key = env_key("ELEVENLABS_API_KEY")
             if not self.key:
@@ -594,6 +657,15 @@ class Mouth:
                     voice = sum(self.kokoro.get_voice_style(p[0].strip()) * w for p, w in zip(parts, weights)) / sum(weights)
                 audio, rate = self.kokoro.create(text, voice=voice, speed=speed / pitch, lang=lang)
                 return resample(np.asarray(audio, np.float32) * 32767, rate * pitch)
+            if self.engine == "gemini":
+                import gemini
+                try:
+                    raw, rate = gemini.speak(self.key, self.tts, CHARACTER.get("voice", "Leda"), text,
+                                             CHARACTER.get("voice_style") or None)
+                    return resample(np.frombuffer(raw, "<i2").astype(np.float32), rate * pitch)
+                except (OSError, RuntimeError, KeyError, IndexError) as e:
+                    print(f"  VOICE PROBLEM: Gemini {str(e)[:160]}")
+                    return self.backup(text)
             if self.engine == "elevenlabs":
                 body = json.dumps({"text": text, "model_id": CHARACTER.get("elevenlabs_model", "eleven_flash_v2_5")}).encode()
                 req = urllib.request.Request(
@@ -1015,9 +1087,11 @@ STATE = {"mode": "local", "status": "starting", "error": "", "board": None, "boa
 
 ENGINES = {}                 # built ears and mouths, kept so switching back is quick
 SWITCH = threading.Lock()
-MODES = ("local", "cloud", "xiaozhi")
-MODE_NAMES = {"local": "Local", "cloud": "Cloud 1 (Claude + ElevenLabs)", "xiaozhi": "Cloud 2 (XiaoZhi)"}
-KEY_NAMES = ("ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY")
+MODES = ("local", "cloud", "xiaozhi", "gemini")
+MODE_NAMES = {"local": "Local", "cloud": "Cloud 1 (Claude + ElevenLabs)", "xiaozhi": "Cloud 2 (XiaoZhi)",
+              "gemini": "Cloud 3 (Gemini)"}
+CLOUD1_KEYS = ("ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY")
+KEY_NAMES = CLOUD1_KEYS + ("GEMINI_API_KEY",)
 HISTORY = deque(maxlen=3000)      # finished conversations, newest last
 TURN = {}
 STATS = {"ignored": 0}
@@ -1143,6 +1217,9 @@ def apply_mode(mode):
         CHARACTER.update({**CLOUD, **CHARACTER.get("cloud", {})})
     elif mode == "xiaozhi":
         CHARACTER["brain"] = "xiaozhi"
+    elif mode == "gemini":
+        lang = CHARACTER.get("cloud", {}).get("reply_language")
+        CHARACTER.update({**GEMINI, **({"reply_language": lang} if lang else {}), **CHARACTER.get("gemini", {})})
 
 
 def cached(key, make):
@@ -1162,9 +1239,12 @@ def build_engines(mode):
         xz.start()
         return None, None, xz
     if mode == "cloud":
-        missing = [k for k in KEY_NAMES if not env_key(k)]
+        missing = [k for k in CLOUD1_KEYS if not env_key(k)]
         if missing:
             raise RuntimeError(f"Missing {' and '.join(missing)}. Add them under Cloud setup.")
+    elif mode == "gemini":
+        if not env_key("GEMINI_API_KEY"):
+            raise RuntimeError("Missing GEMINI_API_KEY. Add it under Cloud setup.")
     else:
         ok, models = ollama_status()
         if not ok:
@@ -1174,11 +1254,13 @@ def build_engines(mode):
             raise RuntimeError(f"Model missing. In a terminal run:  ollama pull {want}")
         threading.Thread(target=warm_brain, daemon=True).start()
     engine = CHARACTER.get("voice_engine", "kokoro")
-    mouth = cached(("mouth", engine, CHARACTER.get("voice") if engine != "kokoro" else ""), Mouth)
+    mouth = cached(("mouth", engine, "" if engine in ("kokoro", "gemini") else CHARACTER.get("voice"),
+                    env_key("GEMINI_API_KEY")[-6:] if engine == "gemini" else ""), Mouth)
     mouth.say("Hi.")
     ears_engine = CHARACTER.get("ears_engine", "whisper")
-    ears = cached(("ears", ears_engine, CHARACTER.get("whisper_model") if ears_engine != "scribe" else
-                   env_key("ELEVENLABS_API_KEY")[-6:]), Ears)
+    ears_id = {"scribe": env_key("ELEVENLABS_API_KEY")[-6:],
+               "gemini": env_key("GEMINI_API_KEY")[-6:]}.get(ears_engine, CHARACTER.get("whisper_model"))
+    ears = cached(("ears", ears_engine, ears_id), Ears)
     return ears, mouth, None
 
 
@@ -1279,6 +1361,7 @@ def status(spirit):
             "board_faces_old": bool(FACES["boards"]) and any(v != FACES["version"] for v in FACES["boards"].values()),
             "keys": {k: bool(env_key(k)) for k in KEY_NAMES},
             "ollama": ok, "models": models, "character": raw, "cloud_defaults": CLOUD,
+            "gemini_defaults": GEMINI, "gemini_voices": GEMINI_VOICES,
             "faces": sorted(spirit.faces), "notes": notes,
             "wiki": sorted(f.name for f in (HERE / "wiki").glob("*.zim")),
             "emotions": EMOTIONS, "port": PORT,
@@ -1377,6 +1460,8 @@ def setup_post(h, spirit):
                 char.update(voice=v["local"], voice_pitch=v.get("pitch", 1.0), voice_speed=v.get("speed", 1.0))
             if v.get("cloud"):
                 char.setdefault("cloud", {})["voice"] = v["cloud"]
+            if v.get("gemini"):
+                char.setdefault("gemini", {})["voice"] = v["gemini"]
             (HERE / "character.json").write_text(json.dumps(char, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             load_character()
             spirit.faces = load_faces()
@@ -1494,9 +1579,10 @@ def main():
     ap.add_argument("--local", action="store_true", help="start in local mode (Ollama + Kokoro)")
     ap.add_argument("--cloud", "--cloud1", action="store_true", help="start in Cloud 1 (Claude + ElevenLabs, paid)")
     ap.add_argument("--xiaozhi", "--cloud2", action="store_true", help="start in Cloud 2 (XiaoZhi, free)")
+    ap.add_argument("--gemini", "--cloud3", action="store_true", help="start in Cloud 3 (Gemini, free tier key)")
     ap.add_argument("--no-browser", action="store_true", help="don't open the setup page")
     args = ap.parse_args()
-    mode = ("xiaozhi" if args.xiaozhi else "cloud" if args.cloud else "local" if args.local
+    mode = ("gemini" if args.gemini else "xiaozhi" if args.xiaozhi else "cloud" if args.cloud else "local" if args.local
             else load_settings().get("mode", "local"))
     if args.chat:
         ears, mouth, xz = build_engines(mode)
