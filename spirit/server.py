@@ -819,6 +819,8 @@ class Spirit:
         print(f"\n[{who}] {len(pcm) / 2 / RATE:.1f}s of audio, heard in {heard_in:.1f}s")
         if wake:
             rest = strip_wake(heard) if heard else None
+            if rest is None and heard and called(heard):
+                rest = heard                     # name run into the greeting, e.g. "Heykora"
             follow_up = time.time() - self.last_reply.get(who, 0) < CHARACTER.get("follow_up_seconds", 10)
             if rest is None and not (follow_up and heard):
                 print(f"  (not for me: {heard or 'noise'})")
@@ -883,6 +885,14 @@ def called(heard):
     if not heard:
         return False
     if strip_wake(heard) is not None:
+        return True
+    # Speech-to-text often runs the greeting and the name together ("Heykora 97"), so also
+    # look for the name in the first letters with spaces and punctuation taken out.
+    squashed = re.sub(r"[^a-z]", "", heard.lower())
+    base = re.sub(r"[^a-z]", "", CHARACTER["name"].lower())
+    names = [n for n in [base] + [re.sub(r"[^a-z]", "", m.lower()) for m in CHARACTER.get("misheard", [])] if len(n) >= 3]
+    greet = "(?:hey|hei|hay|he|hi|hai|halo|hallo|helo|hello|oi|ok|okay|yo|eh|ay|a)?"
+    if names and re.match(greet + "(?:" + "|".join(map(re.escape, names)) + ")", squashed):
         return True
     start = heard[:12]
     return any(n in start for n in ZH_NAMES + CHARACTER.get("misheard_zh", []))
