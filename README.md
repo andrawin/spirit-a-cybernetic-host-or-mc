@@ -21,51 +21,98 @@ workshop. KORA97, 97KoboLab's host, is the worked example.
   memory recommended (8 GB works with a lighter setup), 15 GB free disk.
 - **A data USB cable** and 2.4 GHz Wi-Fi that the laptop and board can share.
 
-## 1. Get this folder
+## Where things happen
 
-Click **Code → Download ZIP** above and unzip it into Downloads, or:
+You'll move between a few places. Every step below starts by saying which one.
 
-```
-git clone https://github.com/andrawin/spirit-a-cybernetic-host-or-mc
-```
+| Place | What it is |
+| --- | --- |
+| **GitHub** | This page, in your web browser |
+| **The kit folder** | The folder you download in step 1, opened in Finder (Mac) or File Explorer (Windows) |
+| **The web flasher** | [andrawin.github.io/spirit-a-cybernetic-host-or-mc](https://andrawin.github.io/spirit-a-cybernetic-host-or-mc/), in Chrome or Edge |
+| **Your phone** | Used once, to give the board your Wi-Fi |
+| **The setup page** | `http://127.0.0.1:5197`, which opens in your browser by itself when the spirit starts |
+| **The board** | Its screen and its three buttons |
 
-## 2. Install the brain (at home, 30–60 minutes, about 6 GB)
+## 1. Download the kit
 
-1. Install **Ollama** from [ollama.com/download](https://ollama.com/download) and open it once.
-2. Run the installer for your laptop:
-   - **Mac:** double-click `install-mac.command`. The first time, macOS may block it: right-click it,
-     choose **Open**, then **Open** again.
-   - **Windows:** double-click `install-windows.bat`. If SmartScreen appears, click **More info → Run anyway**.
+**Where: GitHub (this page)**
 
-The installer sets up Python, the voice (Kokoro), the brain (Gemma 3 via Ollama) and the ears
-(Whisper). On laptops with less than 12 GB of memory it picks smaller models by itself. It's safe
-to run again if something fails halfway.
+1. At the top of this page, click the green **Code** button, then **Download ZIP**.
+2. Open your **Downloads** folder.
+   - **Mac:** Safari unzips it for you. Otherwise double-click the ZIP.
+   - **Windows:** right-click the ZIP, choose **Extract All…**, then **Extract**.
+3. You now have a folder called `spirit-a-cybernetic-host-or-mc-main`. This is **the kit folder** in the steps below.
 
-## 3. Flash the board
+Know git? `git clone https://github.com/andrawin/spirit-a-cybernetic-host-or-mc` works too, and `git pull` gets updates later.
 
-Easiest: open the **[web flasher](https://andrawin.github.io/spirit-a-cybernetic-host-or-mc/)** in
-Chrome or Edge, plug the board in and click **Connect and flash**.
+## 2. Install Ollama (the brain's engine)
 
-Or run `flash-mac.command` / `flash-windows.bat` with the board plugged in.
+**Where: your browser, at [ollama.com/download](https://ollama.com/download)**
 
-The board then shows **SETUP**. Join its `Spirit-XXXX` Wi-Fi with your phone, open
-`192.168.4.1`, and enter your Wi-Fi and the spirit's name (it must match `name` in
-`spirit/character.json`; KORA97 by default).
+1. Download Ollama for your system and install it like any app.
+2. Open it once. A small llama icon appears in the menu bar (Mac) or the taskbar tray (Windows). Leave it there.
 
-## 4. Start it
+## 3. Install the spirit (at home: 30–60 minutes, about 6 GB)
 
-Double-click `start-mac.command` or `start-windows.bat`. The setup page opens in your browser at
-`http://127.0.0.1:5197`, and the board finds the laptop on the Wi-Fi by itself.
+**Where: the kit folder**
 
-Say **"hey KORA"** and ask something, or hold the **BOOT** button while you talk. The other two
-buttons are volume.
+- **Mac:** double-click `install-mac.command`.
+  If macOS says it can't be opened: right-click the file, choose **Open**, then **Open** again.
+- **Windows:** double-click `install-windows.bat`.
+  If a blue "Windows protected your PC" box appears: click **More info**, then **Run anyway**.
 
-On Windows, when the firewall asks about Python, tick **Private networks** and click
-**Allow access**; the board can't find the laptop without this.
+A text window opens and shows progress. Leave it alone until it says **All set**, then close it.
+On laptops with less than 12 GB of memory it picks smaller models by itself. If it stops halfway,
+just run it again: it carries on where it left off.
+
+## 4. Flash the board
+
+Skip this if your board was handed to you already flashed (it shows **SETUP** or **HELLO?** when plugged in).
+
+**Where: the web flasher, in Chrome or Edge**
+
+1. Plug the board into your laptop with a USB cable that carries data. If the board has two USB ports, use the one marked **COM** or **UART**.
+2. On the web flasher page, click **Connect and flash**.
+3. A small window lists ports. Pick the one that says **USB Serial**, **CH340** or **usbserial**, then click **Connect**, then **Install**.
+4. Wait about a minute. The board's screen shows **SETUP**.
+
+No Chrome or Edge? In the kit folder, double-click `flash-mac.command` or `flash-windows.bat` instead.
+
+## 5. Put the board on your Wi-Fi
+
+**Where: the board's screen, then your phone**
+
+1. The board's screen shows **SETUP** and a Wi-Fi name like `Spirit-1A2B`.
+2. On your phone, open **Settings → Wi-Fi** and join `Spirit-1A2B` (it has no password).
+3. On your phone's browser, go to `192.168.4.1`.
+4. Enter your Wi-Fi name and password (it must be **2.4 GHz** Wi-Fi) and the spirit's name, `KORA97`. Tap **Save**.
+5. The board restarts and shows **HELLO?** while it looks for your laptop. Make sure the laptop is on the same Wi-Fi.
+
+## 6. Start the spirit
+
+**Where: the kit folder**
+
+- **Mac:** double-click `start-mac.command` (the first time: right-click, **Open**, **Open**).
+- **Windows:** double-click `start-windows.bat`. When the firewall asks about Python, tick
+  **Private networks** and click **Allow access**; the board can't find the laptop without this.
+
+A text window opens and the **setup page** opens in your browser. Within a few seconds the board
+switches from **HELLO?** to the spirit's face. **Keep the text window open**: closing it puts the
+spirit to sleep.
+
+## 7. Talk
+
+**Where: the board**
+
+Say **"hey KORA"** and ask something. Or hold the **BOOT** button on the ESP32 module while you
+talk and let go when you're done. The two buttons beside the screen are volume up and down.
+
+**Next time**, you only need steps 6 and 7.
 
 ## Make it yours
 
-Everything is on the setup page:
+**Where: the setup page** (`http://127.0.0.1:5197`; it only opens on the laptop running the spirit)
 
 | Page | What it does |
 | --- | --- |
