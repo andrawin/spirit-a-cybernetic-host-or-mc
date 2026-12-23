@@ -981,7 +981,7 @@ def make_handler(spirit):
             self.end_headers()
 
         def do_GET(self):
-            if self.path == "/" or self.path.startswith(("/api/", "/face/", "/fonts/", "/look/")):
+            if self.path == "/" or self.path.startswith(("/api/", "/face/", "/fonts/", "/look/", "/brand/")):
                 return setup_get(self, spirit)
             if self.path != "/faces":
                 return self.send_error(404)
@@ -1378,6 +1378,13 @@ def setup_get(h, spirit):
         h.send_response(200)
         h.send_header("Content-Type", "text/html; charset=utf-8")
         h.send_header("Content-Length", str(len(body)))
+        h.end_headers()
+        return h.wfile.write(body)
+    if path == "/brand/logo.png":
+        body = (HERE / "97kobolab-logo.png").read_bytes()
+        h.send_response(200)
+        h.send_header("Content-Type", "image/png")
+        h.send_header("Cache-Control", "max-age=86400")
         h.end_headers()
         return h.wfile.write(body)
     if path.startswith("/fonts/"):
