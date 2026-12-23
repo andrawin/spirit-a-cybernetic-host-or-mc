@@ -1,0 +1,15 @@
+# private, per laptop
+.env
+*.env
+*.rtf
+.settings.json
+.xiaozhi.json
+.history.jsonl
+# installed or downloaded
+.venv/
+__pycache__/
+spirit/voices/*.onnx
+spirit/voices/*.bin
+spirit/voices/*.json
+spirit/wiki/*.zim
+.DS_Store

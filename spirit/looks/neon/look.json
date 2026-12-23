@@ -1,0 +1,11 @@
+{
+  "name": "Neon",
+  "pronouns": "he/him",
+  "about": "Swept teal hair, a red cyber monocle and glowing wires where a neck should be.",
+  "voice": {
+    "local": "am_puck",
+    "pitch": 1.0,
+    "speed": 1.05,
+    "cloud": "Liam"
+  }
+}

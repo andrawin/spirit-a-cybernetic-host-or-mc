@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>97KoboLab Cybernetic Host</title>
+<style>
+  /* GGBotNet fonts, CC0 (fonts/LICENSE-GGBotNet-CC0.txt) */
+  @font-face { font-family: Jupiteroid; src: url(/fonts/Jupiteroid-Regular.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: Jupiteroid; font-weight: 700; src: url(/fonts/Jupiteroid-Bold.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: MatrixType; src: url(/fonts/MatrixType-Regular.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: Blaec; src: url(/fonts/Blaec-Regular.woff2) format("woff2"); font-display: swap; }
+
+  :root {
+    --bg: #f6f7f9; --card: #fff; --line: #dadce0; --line2: #ebedf0; --ink: #202124; --soft: #5f6368; --faint: #80868b;
+    --accent: #8430ce; --accent-bg: #f3e8fd; --accent-soft: #c58af9; --good: #188038; --good-bg: #e6f4ea;
+    --warn: #b06000; --warn-bg: #fef7e0; --bad: #c5221f; --bad-bg: #fce8e6; --night: #1d2220;
+    --sans: Jupiteroid, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --tag: MatrixType, ui-monospace, Menlo, monospace;
+    --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14.5px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; }
+  .app { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+
+  /* sidebar */
+  aside { background: var(--card); border-right: 1px solid var(--line); position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
+  .logo { display: flex; align-items: center; gap: 10px; padding: 14px 18px 14px 16px; height: 64px; border-bottom: 1px solid var(--line2); }
+  .logo img { width: 36px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+  .logo b { display: block; font-weight: 700; font-size: 15px; line-height: 1.15; }
+  .logo span { display: block; font-size: 12.5px; color: var(--soft); line-height: 1.2; }
+  .navlist { padding: 10px 12px 10px 0; flex: 1; overflow-y: auto; }
+  .nav { display: flex; align-items: center; gap: 16px; padding: 0 18px 0 24px; height: 40px; border-radius: 0 20px 20px 0; color: var(--ink);
+         text-decoration: none; font-size: 14.5px; }
+  .nav:hover { background: #f1f3f4; }
+  .nav.on { background: var(--accent-bg); color: var(--accent); font-weight: 700; }
+  .nav svg { width: 20px; height: 20px; fill: currentColor; flex: none; opacity: .85; }
+  .navsep { height: 1px; background: var(--line2); margin: 10px 0 10px 24px; }
+  .navhead { font-size: 12px; color: var(--faint); padding: 6px 24px; }
+  .side-foot { padding: 14px 20px; border-top: 1px solid var(--line2); font-size: 12px; color: var(--faint); }
+  .side-foot b { font: 400 15px Blaec, var(--sans); color: var(--ink); letter-spacing: .03em; display: block; }
+
+  /* top bar */
+  .top { position: sticky; top: 0; z-index: 5; height: 64px; background: var(--card); border-bottom: 1px solid var(--line);
+         display: flex; align-items: center; gap: 18px; padding: 0 24px; }
+  .prop { display: flex; flex-direction: column; line-height: 1.2; white-space: nowrap; }
+  .prop small { font-size: 12px; color: var(--soft); }
+  .prop b { font-size: 16px; font-weight: 400; }
+  .ask { flex: 1; max-width: 620px; display: flex; align-items: center; gap: 10px; background: #f1f3f4; border-radius: 8px; padding: 0 14px; height: 44px; margin-left: 8px; }
+  .ask:focus-within { background: #fff; box-shadow: 0 1px 3px rgba(60,64,67,.3), 0 4px 8px rgba(60,64,67,.15); }
+  .ask svg { width: 20px; fill: var(--soft); flex: none; }
+  .ask input, .ask input:focus { flex: 1; border: 0; background: transparent; font: 15px var(--sans); outline: none; color: var(--ink); box-shadow: none; padding: 0; }
+  .seg { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
+  .seg button { border: 0; background: var(--card); padding: 8px 14px; cursor: pointer; color: var(--soft); font-size: 13.5px; display: flex; align-items: center; gap: 6px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button:hover { background: #f8f9fa; }
+  .seg button.on { background: var(--accent-bg); color: var(--accent); font-weight: 700; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; display: inline-block; }
+  .dot.ok { background: var(--good); } .dot.wait { background: #e8a33c; animation: pulse 1.1s infinite; } .dot.bad { background: var(--bad); }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--soft); white-space: nowrap; }
+
+  /* content */
+  .content { padding: 22px 28px 60px; max-width: 1400px; }
+  .view { display: none; } .view.on { display: block; }
+  .head { display: flex; align-items: center; gap: 14px; margin: 4px 0 18px; flex-wrap: wrap; }
+  .head h1 { font-size: 24px; font-weight: 400; margin: 0; }
+  .head .range { margin-left: auto; font-size: 13px; color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; background: var(--card); }
+  .grid { display: grid; gap: 18px; }
+  .g-top { grid-template-columns: 2.1fr 1fr; }
+  .g-3 { grid-template-columns: repeat(3, 1fr); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+  .card h3 { font-size: 15px; font-weight: 400; margin: 0; padding: 16px 20px 0; }
+  .card .sub { font-size: 12.5px; color: var(--soft); padding: 2px 20px 0; }
+  .pad { padding: 18px 20px 20px; }
+  .banner { display: none; border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; font-size: 14px; align-items: center; gap: 12px; }
+  .banner.show { display: flex; }
+  .banner.err { background: var(--bad-bg); color: #8c1d18; } .banner.wait { background: var(--warn-bg); color: #7a4100; }
+  .banner .code { font: 700 30px var(--tag); letter-spacing: .18em; color: var(--ink); margin: 0 6px; }
+
+  /* KPI tabs card */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line2); }
+  .kpi { text-align: left; background: none; border: 0; border-bottom: 3px solid transparent; padding: 16px 20px 14px; cursor: pointer; }
+  .kpi + .kpi { border-left: 1px solid var(--line2); }
+  .kpi:hover { background: #f8f9fa; }
+  .kpi.on { border-bottom-color: var(--accent); }
+  .kpi small { display: block; font-size: 13px; color: var(--soft); }
+  .kpi.on small { color: var(--accent); }
+  .kpi b { display: block; font-size: 28px; font-weight: 400; margin-top: 4px; letter-spacing: -.01em; }
+  .kpi em { font-style: normal; font-size: 12.5px; color: var(--faint); }
+  .chart { position: relative; padding: 14px 20px 10px; }
+  .chart svg { width: 100%; height: 240px; display: block; overflow: visible; }
+  .chart .axis { font: 11.5px var(--sans); fill: var(--faint); }
+  .chart .gridline { stroke: var(--line2); stroke-width: 1; }
+  .chart .base { stroke: var(--line); stroke-width: 1; }
+  .chart .bar { fill: var(--accent); }
+  .chart rect.hit { fill: transparent; }
+  .chart g.on .bar { fill: #5b1696; }
+  .chart g.on rect.hit { fill: rgba(132,48,206,.06); }
+  .tip { position: absolute; pointer-events: none; background: var(--ink); color: #fff; font-size: 12.5px; padding: 6px 10px; border-radius: 6px;
+         white-space: nowrap; transform: translate(-50%, -110%); opacity: 0; transition: opacity .1s; }
+  .tip.show { opacity: 1; }
+  .card .foot { border-top: 1px solid var(--line2); padding: 10px 20px; display: flex; justify-content: flex-end; }
+  .link { color: var(--accent); background: none; border: 0; cursor: pointer; font-size: 14px; text-decoration: none; padding: 4px 6px; border-radius: 4px; }
+  .link:hover { background: var(--accent-bg); }
+
+  /* realtime */
+  .rt { padding: 16px 20px 18px; }
+  .rt .lbl { font-size: 12px; color: var(--soft); letter-spacing: .06em; text-transform: uppercase; }
+  .rt .big { font-size: 40px; line-height: 1.1; margin: 4px 0 2px; }
+  .rt .face { margin: 14px 0 10px; background: var(--night); border-radius: 8px; display: grid; place-items: center; height: 150px;
+              background-image: radial-gradient(circle at 50% 58%, rgba(132,48,206,.45), transparent 62%); }
+  .rt .face img { height: 120px; image-rendering: pixelated; }
+  .rt .said { font-size: 15px; line-height: 1.45; }
+  .rt .heard { font-size: 13px; color: var(--soft); margin-top: 6px; }
+  .moodtag { display: inline-block; font: 12px var(--sans); color: var(--accent); background: var(--accent-bg); border-radius: 4px; padding: 1px 8px; }
+
+  /* bar lists */
+  .bl { padding: 12px 20px 18px; }
+  .bl .hdr { display: flex; justify-content: space-between; font-size: 12px; color: var(--soft); padding-bottom: 6px; border-bottom: 1px solid var(--line2); text-transform: uppercase; letter-spacing: .05em; }
+  .bl .r { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 8px 0 6px; border-bottom: 1px solid var(--line2); }
+  .bl .r:last-child { border-bottom: 0; }
+  .bl .r span { font-size: 14px; }
+  .bl .r b { font-weight: 400; font-size: 14px; }
+  .bl .track { grid-column: 1 / -1; height: 4px; background: var(--line2); border-radius: 2px; overflow: hidden; }
+  .bl .track i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+  .empty { color: var(--faint); font-size: 14px; padding: 18px 0; text-align: center; }
+  .sys { padding: 8px 20px 14px; }
+  .sys .r { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line2); font-size: 14px; }
+  .sys .r:last-child { border-bottom: 0; }
+  .sys .r span:last-child { margin-left: auto; color: var(--soft); font-size: 13px; text-align: right; }
+
+  /* table */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; font-weight: 400; color: var(--soft); font-size: 12.5px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #f8f9fa; white-space: nowrap; }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--line2); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.when { white-space: nowrap; color: var(--soft); }
+  td.said { max-width: 420px; }
+  .src { font-size: 12px; color: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
+
+  /* mode cards */
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .mode { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+  .mode:hover { border-color: var(--faint); }
+  .mode.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .mode .t { font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .mode .t .act { margin-left: auto; font-size: 11.5px; color: var(--accent); background: var(--accent-bg); border-radius: 4px; padding: 1px 8px; display: none; }
+  .mode.on .t .act { display: inline; }
+  .mode small { color: var(--soft); font-size: 13.5px; }
+  .mode dl.stack { display: grid; grid-template-columns: auto 1fr; gap: 0; margin: 10px 0 4px; font-size: 13.5px; border-top: 1px solid var(--line2); }
+  .mode dl.stack dt, .mode dl.stack dd { padding: 7px 0; border-bottom: 1px solid var(--line2); margin: 0; }
+  .mode dl.stack dt { color: var(--soft); padding-right: 16px; white-space: nowrap; }
+  .mode dl.stack dd { color: var(--ink); }
+  .mode dl.stack dd i { font-style: normal; color: var(--faint); }
+  .need { font-size: 13px; display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+
+  /* forms */
+  label { display: block; font-size: 13px; color: var(--soft); margin: 18px 0 6px; }
+  label i { font-style: normal; color: var(--faint); margin-left: 4px; }
+  .pad > label:first-child, .row:first-child label { margin-top: 0; }
+  input[type=text], input[type=password], textarea, select {
+    width: 100%; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px; font: 14.5px/1.5 var(--sans); }
+  textarea { resize: vertical; min-height: 80px; }
+  .mono { font-family: var(--code) !important; font-size: 13px !important; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .val { float: right; color: var(--ink); font-family: var(--tag); }
+  .btn { text-decoration: none; display: inline-flex; align-items: center; background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: 9px 20px; cursor: pointer; font-size: 14px; font-weight: 700; letter-spacing: .01em; }
+  .btn:hover { background: #6a1fae; box-shadow: 0 1px 2px rgba(60,64,67,.3); }
+  .btn:disabled { background: #e0e0e0; color: #9aa0a6; cursor: default; box-shadow: none; }
+  .btn.out { background: #fff; color: var(--accent); border: 1px solid var(--line); font-weight: 400; }
+  .btn.out:hover { background: var(--accent-bg); }
+  .actions { display: flex; gap: 10px; align-items: center; margin-top: 22px; flex-wrap: wrap; }
+  .saved { font-size: 13.5px; color: var(--good); opacity: 0; transition: opacity .3s; }
+  .saved.show { opacity: 1; } .saved.err { color: var(--bad); }
+  .note { font-size: 13.5px; background: var(--warn-bg); color: #7a4100; padding: 10px 14px; border-radius: 6px; margin: 0 0 18px; }
+  details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin-top: 20px; }
+  .two { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; align-items: start; }
+
+  /* chat */
+  .chat { height: 440px; overflow-y: auto; padding: 16px 20px; background: #fafafa; border-bottom: 1px solid var(--line2); }
+  .msg { margin: 8px 0; max-width: 78%; padding: 9px 14px; border-radius: 14px; width: fit-content; font-size: 14.5px; }
+  .msg.you { margin-left: auto; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.her { background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .msg.her .moodtag { display: block; width: fit-content; margin-bottom: 3px; }
+  .msg.sys { color: var(--bad); font-size: 13px; padding: 2px 4px; }
+  .send { display: flex; gap: 10px; padding: 14px 20px; align-items: center; }
+  .send input[type=text] { flex: 1; }
+  .send label { margin: 0; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+
+  /* tabs, faces, keys, log */
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--line); margin: -18px -20px 18px; padding: 0 12px; overflow-x: auto; }
+  .tab { background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 14px 9px; cursor: pointer; color: var(--soft); font-size: 14px; white-space: nowrap; }
+  .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
+  .meta { color: var(--faint); font-size: 13px; margin: 16px 0 0; }
+  .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; padding: 18px 20px 20px; }
+  .face { border: 1px solid var(--line); border-radius: 8px; padding: 10px 8px 8px; text-align: center; cursor: pointer; background: #fff; }
+  .face:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .face img { width: 100%; image-rendering: pixelated; aspect-ratio: 128/104; object-fit: contain; }
+  .face div { font-size: 12.5px; color: var(--soft); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .face .plus { height: 72px; display: grid; place-items: center; font-size: 24px; color: var(--faint); }
+  .looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .look { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+  .look.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .look .pics { background: var(--night); background-image: radial-gradient(circle at 50% 60%, rgba(132,48,206,.4), transparent 65%);
+                display: flex; justify-content: center; gap: 4px; padding: 16px 10px 10px; }
+  .look .pics img { width: 31%; image-rendering: pixelated; aspect-ratio: 128/104; object-fit: contain; }
+  .look .body { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .look .t { font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .look .pr { font-size: 12px; color: var(--accent); background: var(--accent-bg); border-radius: 4px; padding: 1px 8px; }
+  .look .about { color: var(--soft); font-size: 13.5px; }
+  .look dl { display: grid; grid-template-columns: auto 1fr; margin: 6px 0 0; font-size: 13px; border-top: 1px solid var(--line2); }
+  .look dt, .look dd { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--line2); }
+  .look dt { color: var(--soft); padding-right: 14px; }
+  .look .actions { margin-top: auto; padding-top: 14px; }
+  .keyrow { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+  .keystate { float: right; font-size: 12.5px; }
+  .keystate.ok { color: var(--good); } .keystate.no { color: var(--faint); }
+  .steps { margin: 20px 0 0; padding-left: 20px; color: var(--soft); font-size: 13.5px; }
+  .steps li { margin: 6px 0; padding-left: 4px; }
+  .steps b { color: var(--ink); font-weight: 700; }
+  .codebox { margin: 16px 0 0; background: var(--warn-bg); border-radius: 8px; padding: 14px 18px; }
+  .codebox small { display: block; color: #7a4100; font-size: 13px; }
+  .codebox b { font: 400 40px/1.2 var(--tag); letter-spacing: .2em; }
+  pre.log { margin: 0; background: var(--night); color: #d7dcd9; border-radius: 0 0 8px 8px; height: 560px; overflow-y: auto; padding: 18px 20px;
+            font: 12.5px/1.6 var(--code); white-space: pre-wrap; word-break: break-word; }
+  .hidden { display: none !important; }
+  .app > div, .grid > *, .two > *, .modes > * { min-width: 0; }
+
+  @media (max-width: 1100px) { .g-top, .two, #cloudGrid, .looks { grid-template-columns: 1fr !important; } .g-3, .modes { grid-template-columns: 1fr 1fr; } .ask { display: none; } }
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; } aside { position: static; height: auto; } .navlist { display: flex; overflow-x: auto; padding: 6px; }
+    .nav { border-radius: 20px; padding: 0 14px; } .navsep, .navhead, .side-foot { display: none; }
+    .g-3, .modes, .row { grid-template-columns: 1fr; } .kpis { grid-template-columns: 1fr 1fr; } .kpi + .kpi { border-left: 0; }
+    .top { flex-wrap: wrap; height: auto; padding: 10px 16px; gap: 10px; } .seg { margin-left: 0; } .content { padding: 18px 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="logo"><img id="brandFace" src="/face/neutral.png" alt=""><div><b>97KoboLab</b><span>Cybernetic Host</span></div></div>
+    <div class="navlist">
+      <a class="nav" href="#home"><svg viewBox="0 0 24 24"><path d="M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6v-9h-6v9zm0-16v5h6V4h-6z"/></svg>Home</a>
+      <a class="nav" href="#talk"><svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm0 14H5.2L4 17.2V4h16v12z"/></svg>Talk</a>
+      <a class="nav" href="#mode"><svg viewBox="0 0 24 24"><path d="M10 15.5 16 12l-6-3.5v7zM21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18v12z"/></svg>Mode</a>
+      <div class="navsep"></div><div class="navhead">Make it yours</div>
+      <a class="nav" href="#character"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/></svg>Character</a>
+      <a class="nav" href="#knowledge"><svg viewBox="0 0 24 24"><path d="M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 4h5v8l-2.5-1.5L6 12V4z"/></svg>Knowledge</a>
+      <a class="nav" href="#faces"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-3.5 6a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 17.5c-2.3 0-4.3-1.5-5.1-3.5h10.2c-.8 2-2.8 3.5-5.1 3.5z"/></svg>Look &amp; voice</a>
+      <div class="navsep"></div><div class="navhead">Admin</div>
+      <a class="nav" href="#cloud"><svg viewBox="0 0 24 24"><path d="M19.4 10A7.5 7.5 0 0 0 5.4 8 6 6 0 0 0 6 20h13a5 5 0 0 0 .4-10zM19 18H6a4 4 0 0 1-.4-8h.7l.6-1.2A5.5 5.5 0 0 1 17.5 10.5l.3 1.5h1.5a3 3 0 0 1-.3 6z"/></svg>Cloud setup</a>
+      <a class="nav" href="#log"><svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>Log</a>
+    </div>
+    <div class="side-foot"><b>97KOBOLAB</b>Audiovisual Art + Tech Lab</div>
+  </aside>
+
+  <div>
+    <header class="top">
+      <div class="prop"><small>97KoboLab Cybernetic Host</small><b id="propName">…</b></div>
+      <div class="ask"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
+        <input id="askIn" placeholder="Ask anything, like “what's on this saturday?”" autocomplete="off"></div>
+      <div class="seg" id="seg">
+        <button data-mode="local" title="Whisper + Ollama + Kokoro, on this laptop"><span class="dot"></span>Local</button>
+        <button data-mode="cloud" title="Claude + ElevenLabs, paid"><span class="dot"></span>Cloud 1</button>
+        <button data-mode="xiaozhi" title="XiaoZhi (xiaozhi.me), free"><span class="dot"></span>Cloud 2</button>
+      </div>
+      <span class="pill"><span class="dot" id="boardDot"></span><span id="boardText">No board</span></span>
+    </header>
+
+    <div class="content">
+      <div class="banner" id="banner"></div>
+
+      <!-- HOME -->
+      <div class="view" id="v-home">
+        <div class="head"><h1>Home</h1><span class="range">Last 24 hours</span></div>
+        <div class="grid g-top">
+          <div class="card">
+            <div class="kpis" id="kpis">
+              <button class="kpi on" data-k="day"><small>Conversations</small><b id="k_day">0</b><em>last 24 hours</em></button>
+              <button class="kpi" data-k="today"><small>Today</small><b id="k_today">0</b><em id="k_board">0 on the board</em></button>
+              <button class="kpi" data-k="reply"><small>Reply time</small><b id="k_reply">–</b><em id="k_best">average, last 50</em></button>
+              <button class="kpi" data-k="ignored"><small>Ignored</small><b id="k_ignored">0</b><em>no "hey" first</em></button>
+            </div>
+            <div class="chart" id="chart"><svg id="chartSvg" role="img" aria-label="Conversations per hour, last 24 hours"></svg><div class="tip" id="tip"></div></div>
+            <div class="foot"><a class="link" href="#log">View log ›</a></div>
+          </div>
+          <div class="card">
+            <div class="rt">
+              <div class="lbl">Conversations in last 30 minutes</div>
+              <div class="big" id="rtCount">0</div>
+              <div class="face"><img id="rtFace" src="/face/neutral.png" alt="current face"></div>
+              <div class="said" id="rtSaid">Nothing said yet. Say “hey” to the board, or ask above.</div>
+              <div class="heard" id="rtHeard"></div>
+            </div>
+            <div class="foot"><a class="link" href="#talk">Talk to <span class="nm">KORA</span> ›</a></div>
+          </div>
+        </div>
+
+        <div class="grid g-3" style="margin-top:18px">
+          <div class="card"><h3>Moods</h3><div class="sub">Moods in replies, last 7 days</div><div class="bl" id="moodList"></div></div>
+          <div class="card"><h3>Modes used</h3><div class="sub">Conversations by mode, last 7 days</div><div class="bl" id="modeList"></div></div>
+          <div class="card"><h3>System</h3><div class="sub">What's needed to run</div><div class="sys" id="sysList"></div></div>
+        </div>
+
+        <div class="card" style="margin-top:18px">
+          <h3>Recent conversations</h3><div class="sub" id="recentSub">From the board and this page</div>
+          <div style="overflow-x:auto;margin-top:12px"><table>
+            <thead><tr><th>When</th><th>Heard</th><th>Reply</th><th>Mood</th><th>Mode</th><th>From</th><th class="num">Reply</th></tr></thead>
+            <tbody id="recent"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- TALK -->
+      <div class="view" id="v-talk">
+        <div class="head"><h1>Talk</h1><span class="range" id="talkMode">–</span></div>
+        <div class="two">
+          <div class="card">
+            <div class="chat" id="chat"><div class="empty" style="margin-top:160px">Type to <span class="nm">KORA</span> below. Replies play on this laptop.</div></div>
+            <div class="send">
+              <input type="text" id="chatIn" placeholder="hey kora, what's on this saturday?" autocomplete="off">
+              <button class="btn" id="chatGo">Send</button>
+            </div>
+            <div class="send" style="padding-top:0">
+              <button class="btn out" id="sayGo" title="Speak the box's text in this voice, without thinking">Read it out loud</button>
+              <label><input type="checkbox" id="speak" checked> Play replies</label>
+            </div>
+          </div>
+          <div class="card"><div class="rt">
+            <div class="lbl">Right now</div>
+            <div class="face"><img id="talkFace" src="/face/neutral.png" alt=""></div>
+            <div><span class="moodtag" id="talkMood">neutral</span></div>
+          </div></div>
+        </div>
+      </div>
+
+      <!-- MODE -->
+      <div class="view" id="v-mode">
+        <div class="head"><h1>Mode</h1><span class="range">Switch any time, no reflash</span></div>
+        <p style="margin:-6px 0 18px;color:var(--soft);max-width:760px">Every mode does the same three jobs: <b>hear</b> what you said, <b>think</b> of a reply, and <b>speak</b> it back to the board. The difference is who does each job, what it costs, and where your voice goes.</p>
+        <div class="modes">
+          <button class="mode" data-mode="local"><span class="t"><span class="dot"></span>Local<span class="act">Active</span></span>
+            <small>Everything runs on this laptop.</small><dl class="stack" id="stackLocal"></dl><span class="need" id="needLocal"></span></button>
+          <button class="mode" data-mode="cloud"><span class="t"><span class="dot"></span>Cloud 1<span class="act">Active</span></span>
+            <small>Claude + ElevenLabs. Paid, uses your own keys.</small><dl class="stack" id="stackCloud"></dl><span class="need" id="needCloud"></span></button>
+          <button class="mode" data-mode="xiaozhi"><span class="t"><span class="dot"></span>Cloud 2<span class="act">Active</span></span>
+            <small>XiaoZhi (xiaozhi.me). Free.</small><dl class="stack" id="stackXz"></dl><span class="need" id="needXz"></span></button>
+        </div>
+      </div>
+
+      <!-- CHARACTER -->
+      <div class="view" id="v-character">
+        <div class="head"><h1>Character</h1><span class="range">Local and Cloud mode · character.json</span></div>
+        <div class="card"><div class="pad">
+          <p class="note hidden" id="xzNote"><span class="nm">KORA</span> is in Cloud 2 (XiaoZhi), which uses the role in your xiaozhi.me console. These settings apply when you switch to Local or Cloud.</p>
+          <div class="row">
+            <div><label>Name <i>the board connects using this name</i></label><input type="text" id="c_name"></div>
+            <div><label>Sentences per answer</label><select id="c_max"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+          </div>
+          <label>Personality</label><textarea id="c_persona" rows="5"></textarea>
+          <label>Things to know <i>one per line</i></label><textarea id="c_knows" rows="4"></textarea>
+          <label>Example lines <i>one per line: what someone says → the reply</i></label><textarea id="c_examples" class="mono" rows="4"></textarea>
+          <div class="row">
+            <div><label>Language, Local mode</label><input type="text" id="c_lang"></div>
+            <div><label>Language, Cloud mode</label><input type="text" id="c_cloudlang"></div>
+          </div>
+          <label>Misheard as <i>comma separated</i></label><input type="text" id="c_misheard">
+          <div class="row">
+            <div><label>Local brain <i>Ollama model</i></label><select id="c_model"></select></div>
+            <div><label>Local voice <i>Kokoro</i></label><input type="text" id="c_voice" list="kokoroVoices"></div>
+          </div>
+          <datalist id="kokoroVoices"><option>af_jessica</option><option>af_heart</option><option>af_bella</option><option>af_nicole</option>
+            <option>af_sarah</option><option>af_sky</option><option>af_nova</option><option>af_river</option><option>bf_emma</option><option>bf_isabella</option><option>am_adam</option><option>jf_alpha</option></datalist>
+          <div class="row">
+            <div><label>Speed <span class="val" id="v_speed"></span></label><input type="range" id="c_speed" min="0.7" max="1.4" step="0.01"></div>
+            <div><label>Pitch <span class="val" id="v_pitch"></span></label><input type="range" id="c_pitch" min="0.8" max="1.3" step="0.01"></div>
+          </div>
+          <label>Cloud voice <i>ElevenLabs voice name or ID</i></label><input type="text" id="c_cloudvoice">
+          <details><summary>Edit everything as JSON</summary><textarea id="c_json" class="mono" rows="14" style="margin-top:10px"></textarea></details>
+          <div class="actions"><button class="btn" id="charSave">Save</button><button class="btn out" id="charTest">Hear the voice</button><span class="saved" id="charSaved">Saved</span></div>
+        </div></div>
+      </div>
+
+      <!-- KNOWLEDGE -->
+      <div class="view" id="v-knowledge">
+        <div class="head"><h1>Knowledge</h1><span class="range">Local and Cloud mode · notes folder</span></div>
+        <div class="card"><div class="pad">
+          <div class="tabs" id="notes"></div>
+          <div class="row">
+            <div><label>Note name</label><input type="text" id="n_name" placeholder="events"></div>
+            <div style="display:flex;align-items:end"><button class="btn out" id="noteNew">+ New note</button></div>
+          </div>
+          <label>Text <i>blank line between topics · save it empty to delete</i></label><textarea id="n_text" class="mono" rows="16"></textarea>
+          <div class="actions"><button class="btn" id="noteSave">Save</button><span class="saved" id="noteSaved">Saved</span></div>
+          <p class="meta" id="wiki"></p>
+        </div></div>
+      </div>
+
+      <!-- LOOK & VOICE -->
+      <div class="view" id="v-faces">
+        <div class="head"><h1>Look &amp; voice</h1><span class="range">Pick a look, then make it your own</span></div>
+        <div class="looks" id="lookGrid"></div>
+        <p class="meta" style="margin:12px 0 22px">A look sets the faces, the Local and Cloud 1 voices, and the pronouns <span class="nm">KORA</span> uses. The board switches to the new faces the next time it hears you: it shows HELLO? for a moment while it loads them. In Cloud 2 the voice comes from your xiaozhi.me agent.</p>
+        <div class="card">
+          <h3>Faces in this look</h3><div class="sub">Click a face to swap in your own PNG. A transparent background works best.</div>
+          <div class="faces" id="faceGrid"></div>
+        </div>
+        <input type="file" id="faceFile" accept="image/png,image/jpeg" class="hidden">
+      </div>
+
+      <!-- CLOUD SETUP -->
+      <div class="view" id="v-cloud">
+        <div class="head"><h1>Cloud setup</h1><span class="range">Only needed for Cloud 1 or Cloud 2</span></div>
+        <div class="grid" style="grid-template-columns:1fr 1fr;align-items:start" id="cloudGrid">
+          <div class="card">
+            <h3>Cloud 1 · Claude + ElevenLabs</h3>
+            <div class="sub">Paid. Uses your own API keys, kept in the .env file and never shown again.</div>
+            <div class="pad">
+              <label>Anthropic (Claude) <span class="keystate" id="ks_ANTHROPIC_API_KEY"></span></label>
+              <div class="keyrow"><input type="password" id="k_ANTHROPIC_API_KEY" placeholder="sk-ant-..." autocomplete="off"><button class="btn" data-key="ANTHROPIC_API_KEY">Save</button></div>
+              <label>ElevenLabs <span class="keystate" id="ks_ELEVENLABS_API_KEY"></span></label>
+              <div class="keyrow"><input type="password" id="k_ELEVENLABS_API_KEY" placeholder="sk_..." autocomplete="off"><button class="btn" data-key="ELEVENLABS_API_KEY">Save</button></div>
+              <ol class="steps">
+                <li>Make an API key at console.anthropic.com (needs credit on the account).</li>
+                <li>Make an API key at elevenlabs.io under Developers → API keys, with speech-to-text and text-to-speech allowed.</li>
+                <li>Paste both above, then switch to Cloud 1.</li>
+              </ol>
+              <div class="actions"><button class="btn out" data-go="cloud">Switch to Cloud 1</button></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Cloud 2 · XiaoZhi</h3>
+            <div class="sub">Free. No keys: this laptop registers itself as a XiaoZhi device.</div>
+            <div class="pad">
+              <div class="sys" id="xzRows" style="padding:0"></div>
+              <div class="codebox hidden" id="xzCode"><small>Enter this in the xiaozhi.me console → Add device</small><b id="xzCodeNum"></b></div>
+              <ol class="steps">
+                <li>Make a free account at xiaozhi.me and create an agent with the character's role: personality, languages, events to know, and a voice.</li>
+                <li>Click <b>Connect Cloud 2</b>. A 6-digit code shows here and on the board.</li>
+                <li>In the xiaozhi.me console choose <b>Add device</b> and enter the code.</li>
+                <li>Link the new device to your agent. <span class="nm">KORA</span> now answers with that agent's role and voice.</li>
+              </ol>
+              <div class="actions">
+                <button class="btn" data-go="xiaozhi" id="xzGo">Connect Cloud 2</button>
+                <a class="btn out" href="https://xiaozhi.me" target="_blank" rel="noopener">Open xiaozhi.me</a>
+                <span class="saved" id="xzSaved">Saved</span>
+              </div>
+              <details><summary>Advanced</summary>
+                <label>Start over <i>register this laptop as a new device, e.g. for a new owner</i></label>
+                <button class="btn out" id="xzReset">Forget this device</button>
+                <label>XiaoZhi server <i>empty = xiaozhi.me · or your own xiaozhi-esp32-server's OTA address</i></label>
+                <div class="keyrow"><input type="text" id="xzServer" placeholder="http://192.168.1.10:8002/xiaozhi/ota/" autocomplete="off"><button class="btn" id="xzServerSave">Save</button></div>
+              </details>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOG -->
+      <div class="view" id="v-log">
+        <div class="head"><h1>Log</h1><span class="range">Live · same as the terminal</span></div>
+        <div class="card"><pre class="log" id="logBox"></pre></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let S = null, ST = null, charLoaded = false, logAfter = 0, currentNote = null, faceTarget = null, lastMood = "", metric = "day";
+const MODES = { local: "Local", cloud: "Cloud 1", xiaozhi: "Cloud 2" };
+
+async function api(path, body, raw) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "X-Spirit": "1",
+    "Content-Type": raw ? "application/octet-stream" : "application/json" }, body: raw ? body : JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  const data = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  return data;
+}
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ago = s => s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`;
+function flash(el, text, bad) { el.textContent = text; el.classList.toggle("err", !!bad); el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), bad ? 6000 : 2400); }
+function play(b64) { if (b64 && $("speak").checked) new Audio("data:audio/wav;base64," + b64).play().catch(() => {}); }
+function faceFor(m) { return !S ? "neutral" : S.faces.includes(m) ? m : S.faces.includes(m + "_talk") ? m + "_talk" : "neutral"; }
+
+// ---------------------------------------------------------------- routing
+function route() {
+  const v = (location.hash || "#home").slice(1);
+  document.querySelectorAll(".view").forEach(el => el.classList.toggle("on", el.id === "v-" + v));
+  document.querySelectorAll(".nav").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + v));
+  if (!$("v-" + v)) { location.hash = "#home"; return; }
+  if (v === "log") $("logBox").scrollTop = 1e9;
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+
+// ---------------------------------------------------------------- status
+async function refresh() {
+  try { S = await api("/api/status"); }
+  catch { $("propName").textContent = "Server stopped"; return; }
+  const name = S.character.name, ready = S.status === "ready", err = S.status === "error";
+  document.querySelectorAll(".nm").forEach(e => e.textContent = name);
+  $("askIn").placeholder = `Ask ${name} anything, like “what's on this saturday?”`;
+  $("propName").textContent = `${name} · ${ready ? MODES[S.mode] + " mode" : err ? "needs attention" : "switching to " + MODES[S.mode]}`;
+  $("talkMode").textContent = `${MODES[S.mode]} mode`;
+  document.title = `${name} · 97KoboLab Cybernetic Host`;
+  document.querySelectorAll("#seg button, .mode").forEach(b => {
+    const on = b.dataset.mode === S.mode; b.classList.toggle("on", on);
+    b.querySelector(".dot").className = "dot" + (on ? (ready ? " ok" : err ? " bad" : " wait") : "");
+  });
+  if (S.board && S.board_faces_old) { $("boardText").textContent = "Board · new faces on next talk"; $("boardDot").className = "dot wait"; }
+  else if (S.board && S.board_seen !== null) { $("boardText").textContent = `Board · ${ago(S.board_seen)}`; $("boardDot").className = "dot" + (S.board_seen < 600 ? " ok" : ""); }
+  else { $("boardText").textContent = "No board yet"; $("boardDot").className = "dot"; }
+
+  const ban = $("banner");
+  if (S.xiaozhi_code && !ready) { ban.className = "banner wait show";
+    ban.innerHTML = `In the xiaozhi.me console choose <b>Add device</b> and enter <span class="code">${esc(S.xiaozhi_code)}</span> then link it to your agent.`; }
+  else if (S.error) { ban.className = "banner err show"; ban.textContent = S.error; }
+  else if (!ready) { ban.className = "banner wait show"; ban.textContent = `Starting ${MODES[S.mode]} mode… The first Local start can take a few minutes while Whisper downloads.`; }
+  else ban.className = "banner";
+
+  const X = S.xiaozhi || {};
+  const model = S.character.model, hasModel = S.models.some(m => m === model || m === model + ":latest"), k = S.keys;
+  const needs = {
+    needLocal: !S.ollama ? ["bad", "Open the Ollama app"] : !hasModel ? ["bad", `Run: ollama pull ${model}`] : ["ok", `Ready · ${model}`],
+    needCloud: k.ANTHROPIC_API_KEY && k.ELEVENLABS_API_KEY ? ["ok", "Ready · both keys saved"] : ["bad", "Add your keys under Cloud setup"],
+    needXz: X.connected ? ["ok", "Connected"] : X.added ? ["ok", "Set up · click to connect"] : ["bad", "Set up under Cloud setup first"],
+  };
+  for (const [id, [c, t]] of Object.entries(needs)) $(id).innerHTML = `<span class="dot ${c}"></span>${esc(t)}`;
+  const ch = S.character, cd = S.cloud_defaults, cl = ch.cloud || {};
+  const stacks = {
+    stackLocal: [["Hears", `Whisper <i>${ch.whisper_model || "large-v3-turbo"}</i>`], ["Thinks", `Ollama <i>${ch.model}</i>`],
+      ["Speaks", `Kokoro <i>${ch.voice || "af_jessica"}</i>`], ["Knows", "Character, notes, offline Wikipedia"],
+      ["Personality", "Character page"], ["Cost", "Free"], ["Your voice", "Stays on this laptop"],
+      ["Needs", "Ollama app, 8 GB+ RAM. Works offline"]],
+    stackCloud: [["Hears", "ElevenLabs Scribe"], ["Thinks", `Claude <i>${cl.model || cd.model}</i>`],
+      ["Speaks", `ElevenLabs <i>${cl.voice || cd.voice}</i>`], ["Knows", "Character, notes, offline Wikipedia"],
+      ["Personality", "Character page, Cloud language mix"], ["Cost", "Paid per use on your Anthropic and ElevenLabs accounts"],
+      ["Your voice", "Sent to ElevenLabs, text to Anthropic"], ["Needs", "Internet and both keys"]],
+    stackXz: [["Hears", "XiaoZhi"], ["Thinks", "XiaoZhi's models <i>(Qwen, DeepSeek)</i>"], ["Speaks", "XiaoZhi voices"],
+      ["Knows", "Only the role text in the console. Notes and Wikipedia aren't used"],
+      ["Personality", "xiaozhi.me console, agent role"], ["Cost", "Free, under XiaoZhi's terms"],
+      ["Your voice", "Sent to XiaoZhi's servers in China"],
+      ["Needs", "Internet, a free xiaozhi.me account, the laptop added once with a 6-digit code. Unofficial link, can break if XiaoZhi changes"]],
+  };
+  for (const [id, rows] of Object.entries(stacks)) $(id).innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("");
+
+  const L = S.last || {}, mood = L.mood || "neutral";
+  if (mood + S.look !== lastMood) { ["rtFace", "brandFace", "talkFace"].forEach(i => $(i).src = `/look/${S.look}/${faceFor(mood)}.png`); lastMood = mood + S.look; }
+  $("talkMood").textContent = mood;
+  if (L.said) { $("rtSaid").innerHTML = `<span class="moodtag">${esc(mood)}</span> “${esc(L.said)}”`;
+    $("rtHeard").textContent = L.heard ? `Heard: ${L.heard} · ${ago(L.ago || 0)}` : ""; }
+
+  const sys = [
+    ["Board", S.board ? `${S.board} · ${ago(S.board_seen)}` : "not connected yet", S.board && S.board_seen < 600 ? "ok" : ""],
+    ["Ollama", S.ollama ? `running · ${S.models.length} models` : "not running", S.ollama ? "ok" : ""],
+    ["Cloud 1 keys", `${Object.values(k).filter(Boolean).length} of 2 saved`, k.ANTHROPIC_API_KEY && k.ELEVENLABS_API_KEY ? "ok" : ""],
+    ["Cloud 2 (XiaoZhi)", X.connected ? "connected" : X.added ? "set up" : "not set up", X.connected || X.added ? "ok" : ""],
+    ["Notes", `${S.notes.length} files`, S.notes.length ? "ok" : ""],
+    ["Offline Wikipedia", S.wiki.length ? S.wiki.join(", ") : "none", S.wiki.length ? "ok" : ""],
+    ["Faces", `${S.faces.length}`, "ok"],
+  ];
+  $("sysList").innerHTML = sys.map(([a, b, c]) => `<div class="r"><span class="dot ${c}"></span><span>${a}</span><span>${esc(b)}</span></div>`).join("");
+
+  $("xzNote").classList.toggle("hidden", S.mode !== "xiaozhi");
+  const waiting = S.xiaozhi_code && !ready;
+  const xzState = X.connected ? ["ok", "Connected and in use"] : waiting ? ["wait", "Waiting for you to add the code"]
+    : X.added ? ["ok", "Set up · not in use"] : ["", "Not set up yet"];
+  $("xzRows").innerHTML = [["Status", xzState[1], xzState[0]], ["This laptop's device ID", X.device || "made on first connect", X.device ? "ok" : ""],
+    ["Server", X.server || "xiaozhi.me", "ok"]].map(([a, b, c]) => `<div class="r"><span class="dot ${c}"></span><span>${a}</span><span>${esc(b)}</span></div>`).join("");
+  $("xzCode").classList.toggle("hidden", !waiting); $("xzCodeNum").textContent = S.xiaozhi_code || "";
+  $("xzGo").textContent = X.connected ? "Connected" : waiting ? "Waiting for the code…" : "Connect Cloud 2"; $("xzGo").disabled = X.connected || waiting;
+  if (document.activeElement !== $("xzServer") && !$("xzServer").dataset.touched) $("xzServer").value = X.server || "";
+  $("sayGo").disabled = S.mode === "xiaozhi";
+  for (const n of Object.keys(k)) { const el = $("ks_" + n); el.textContent = k[n] ? "Saved ✓" : "Not set"; el.className = "keystate " + (k[n] ? "ok" : "no"); }
+  if (!charLoaded) { fillCharacter(S.character); charLoaded = true; }
+  renderNotes(); renderFaces(); renderLooks();
+  $("wiki").textContent = S.wiki.length ? `Offline Wikipedia: ${S.wiki.join(", ")}` : "No offline Wikipedia yet. Put a .zim file in the wiki folder (see wiki/README.txt).";
+}
+
+async function refreshStats() {
+  try { ST = await api("/api/stats"); } catch { return; }
+  $("k_day").textContent = ST.day; $("k_today").textContent = ST.today; $("k_board").textContent = `${ST.board_day} on the board (24 h)`;
+  $("k_reply").textContent = ST.reply_avg == null ? "–" : `${ST.reply_avg.toFixed(1)} s`;
+  $("k_best").textContent = ST.reply_best == null ? "average, last 50" : `best ${ST.reply_best.toFixed(1)} s`;
+  $("k_ignored").textContent = ST.ignored; $("rtCount").textContent = ST.last30;
+  drawChart();
+  barList("moodList", ST.moods, "Mood", m => `<span class="moodtag">${esc(m)}</span>`);
+  barList("modeList", Object.entries(ST.modes).sort((a, b) => b[1] - a[1]), "Mode", m => esc(MODES[m] || m));
+  $("recent").innerHTML = ST.recent.length ? ST.recent.slice(0, 20).map(t => `<tr>
+      <td class="when">${ago(t.ago)}</td><td>${esc(t.heard)}</td><td class="said">${esc(t.said)}</td>
+      <td><span class="moodtag">${esc(t.mood)}</span></td><td>${esc(MODES[t.mode] || t.mode)}</td>
+      <td><span class="src">${t.source === "page" ? "page" : "board"}</span></td>
+      <td class="num">${t.reply == null ? "–" : t.reply.toFixed(1) + " s"}</td></tr>`).join("")
+    : `<tr><td colspan="7"><div class="empty">No conversations yet.</div></td></tr>`;
+}
+function barList(id, rows, head, fmt) {
+  const total = rows.reduce((a, r) => a + r[1], 0);
+  $(id).innerHTML = !total ? `<div class="empty">Nothing yet</div>` :
+    `<div class="hdr"><span>${head}</span><span>Conversations</span></div>` + rows.map(([n, c]) =>
+      `<div class="r"><span>${fmt(n)}</span><b>${c}</b><div class="track"><i style="width:${(c / rows[0][1] * 100).toFixed(1)}%"></i></div></div>`).join("");
+}
+
+// ---------------------------------------------------------------- chart: conversations per hour, last 24 h
+function drawChart() {
+  const svg = $("chartSvg"), W = svg.clientWidth || 700, H = 240, padL = 34, padB = 26, padT = 10;
+  const data = ST.hours, max = Math.max(4, ...data), step = max <= 5 ? 1 : Math.ceil(max / 4);
+  const top = Math.ceil(max / step) * step, plotW = W - padL - 8, plotH = H - padT - padB, bw = plotW / 24;
+  const y = v => padT + plotH - v / top * plotH;
+  let g = "";
+  for (let v = 0; v <= top; v += step) g += `<line class="${v ? "gridline" : "base"}" x1="${padL}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${padL - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  const now = new Date();
+  data.forEach((v, i) => {
+    const x = padL + i * bw, h = v / top * plotH, w = Math.max(2, bw - 4);
+    const hour = new Date(now - (23 - i) * 3600e3).getHours();
+    const label = `${String(hour).padStart(2, "0")}:00`;
+    g += `<g data-i="${i}" data-v="${v}" data-l="${label}"><rect class="hit" x="${x}" y="${padT}" width="${bw}" height="${plotH}"/>` +
+      (v ? `<path class="bar" d="${roundTop(x + 2, y(v), w, h)}" fill="var(--accent)"/>` : "") + `</g>`;
+    if (i % 4 === 3 || i === 23) g += `<text class="axis" x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${i === 23 ? "now" : label}</text>`;
+  });
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+}
+function roundTop(x, y, w, h) { const r = Math.min(4, w / 2, h); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+$("chartSvg").addEventListener("mousemove", e => {
+  const g = e.target.closest("g[data-i]"), tip = $("tip");
+  document.querySelectorAll("#chartSvg g.on").forEach(n => n.classList.remove("on"));
+  if (!g) { tip.classList.remove("show"); return; }
+  g.classList.add("on");
+  const r = $("chart").getBoundingClientRect();
+  tip.innerHTML = `<b>${g.dataset.v}</b> conversation${g.dataset.v === "1" ? "" : "s"} · ${g.dataset.l}`;
+  tip.style.left = (e.clientX - r.left) + "px"; tip.style.top = (e.clientY - r.top) + "px"; tip.classList.add("show");
+});
+$("chartSvg").addEventListener("mouseleave", () => $("tip").classList.remove("show"));
+window.addEventListener("resize", () => ST && drawChart());
+document.querySelectorAll(".kpi").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".kpi").forEach(x => x.classList.toggle("on", x === b));
+  if (b.dataset.k === "ignored" || b.dataset.k === "reply") location.hash = "#log";
+});
+
+// ---------------------------------------------------------------- mode
+document.querySelectorAll("#seg button, .mode").forEach(b => b.onclick = async () => {
+  if (S && S.mode === b.dataset.mode && S.status === "ready") return;
+  try { await api("/api/mode", { mode: b.dataset.mode }); } catch (e) { alert(e.message); }
+  refresh();
+});
+
+// ---------------------------------------------------------------- talk
+function addMsg(cls, text, mood) {
+  const e = $("chat").querySelector(".empty"); if (e) e.remove();
+  const d = document.createElement("div"); d.className = "msg " + cls;
+  if (mood) { const m = document.createElement("span"); m.className = "moodtag"; m.textContent = mood; d.append(m); }
+  d.append(document.createTextNode(text)); $("chat").append(d); $("chat").scrollTop = 1e9;
+}
+async function send(path, text) {
+  text = (text || "").trim(); if (!text) return;
+  $("chatGo").disabled = $("sayGo").disabled = true;
+  if (path === "/api/chat") addMsg("you", text);
+  try {
+    const r = await api(path, { text });
+    r.lines.forEach(l => addMsg("her", l.text, l.mood));
+    if (path === "/api/chat" && !r.lines.length) addMsg("sys", "(no answer)");
+    play(r.audio); refresh(); refreshStats();
+  } catch (e) { addMsg("sys", e.message); }
+  $("chatGo").disabled = false; $("sayGo").disabled = S && S.mode === "xiaozhi";
+}
+$("chatGo").onclick = () => { send("/api/chat", $("chatIn").value); $("chatIn").value = ""; };
+$("chatIn").onkeydown = e => { if (e.key === "Enter") $("chatGo").click(); };
+$("sayGo").onclick = () => send("/api/voice", $("chatIn").value);
+$("askIn").onkeydown = e => { if (e.key === "Enter" && e.target.value.trim()) { location.hash = "#talk"; send("/api/chat", e.target.value); e.target.value = ""; } };
+
+// ---------------------------------------------------------------- character
+function fillCharacter(c) {
+  $("c_name").value = c.name || ""; $("c_persona").value = c.persona || ""; $("c_knows").value = (c.knows || []).join("\n");
+  $("c_examples").value = (c.examples || []).map(([a, b]) => `${a} → ${b}`).join("\n");
+  $("c_lang").value = c.reply_language || "";
+  $("c_cloudlang").value = (c.cloud && c.cloud.reply_language) || S.cloud_defaults.reply_language;
+  $("c_cloudvoice").value = (c.cloud && c.cloud.voice) || S.cloud_defaults.voice;
+  $("c_misheard").value = (c.misheard || []).join(", "); $("c_max").value = String(c.max_sentences || 2);
+  const sel = $("c_model"); sel.innerHTML = "";
+  [...new Set([c.model, ...S.models.map(m => m.replace(/:latest$/, ""))])].filter(Boolean).forEach(m => sel.append(new Option(m, m, false, m === c.model)));
+  $("c_voice").value = c.voice || "af_jessica"; $("c_speed").value = c.voice_speed || 1; $("c_pitch").value = c.voice_pitch || 1;
+  showSliders(); $("c_json").value = JSON.stringify(c, null, 2);
+}
+function showSliders() { $("v_speed").textContent = (+$("c_speed").value).toFixed(2); $("v_pitch").textContent = (+$("c_pitch").value).toFixed(2); }
+$("c_speed").oninput = $("c_pitch").oninput = showSliders;
+function readCharacter() {
+  let c; try { c = JSON.parse($("c_json").value); } catch { throw new Error("The JSON box has a mistake in it."); }
+  const lines = id => $(id).value.split("\n").map(s => s.trim()).filter(Boolean);
+  Object.assign(c, {
+    name: $("c_name").value.trim(), persona: $("c_persona").value.trim(), knows: lines("c_knows"),
+    examples: lines("c_examples").map(l => l.split(/\s*(?:→|=>|->|\|)\s*/)).filter(p => p.length >= 2).map(p => [p[0], p.slice(1).join(" ")]),
+    reply_language: $("c_lang").value.trim(), misheard: $("c_misheard").value.split(",").map(s => s.trim()).filter(Boolean),
+    max_sentences: +$("c_max").value, model: $("c_model").value, voice: $("c_voice").value.trim(),
+    voice_speed: +(+$("c_speed").value).toFixed(2), voice_pitch: +(+$("c_pitch").value).toFixed(2),
+  });
+  c.cloud = { ...(c.cloud || {}) };
+  const cl = $("c_cloudlang").value.trim(), cv = $("c_cloudvoice").value.trim();
+  if (cl && cl !== S.cloud_defaults.reply_language) c.cloud.reply_language = cl; else delete c.cloud.reply_language;
+  if (cv && cv !== S.cloud_defaults.voice) c.cloud.voice = cv; else delete c.cloud.voice;
+  if (!Object.keys(c.cloud).length) delete c.cloud;
+  return c;
+}
+$("charSave").onclick = async () => {
+  try { const c = readCharacter(); await api("/api/character", { character: c }); $("c_json").value = JSON.stringify(c, null, 2);
+    flash($("charSaved"), "Saved. Reloading."); refresh(); }
+  catch (e) { flash($("charSaved"), e.message, true); }
+};
+$("charTest").onclick = async () => {
+  try { const r = await api("/api/voice", { text: `Hi, I'm ${$("c_name").value || "your host"}. Mantap!` });
+    $("speak").checked = true; play(r.audio); flash($("charSaved"), "Playing the saved voice. Save first to hear changes."); }
+  catch (e) { flash($("charSaved"), e.message, true); }
+};
+
+// ---------------------------------------------------------------- knowledge
+function renderNotes() {
+  const box = $("notes"), key = S.notes.join("|") + "#" + currentNote;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key; box.innerHTML = "";
+  S.notes.forEach(n => { const b = document.createElement("button"); b.className = "tab" + (n === currentNote ? " on" : "");
+    b.textContent = n.replace(/\.md$/, ""); b.onclick = () => openNote(n); box.append(b); });
+  if (currentNote === null && S.notes.length) openNote(S.notes[0]);
+}
+async function openNote(name) {
+  try { const r = await api("/api/note?name=" + encodeURIComponent(name)); currentNote = name;
+    $("n_name").value = name.replace(/\.md$/, ""); $("n_text").value = r.text; renderNotes(); }
+  catch (e) { flash($("noteSaved"), e.message, true); }
+}
+$("noteNew").onclick = () => { currentNote = ""; $("n_name").value = ""; $("n_text").value = ""; $("n_name").focus(); renderNotes(); };
+$("noteSave").onclick = async () => {
+  try { const r = await api("/api/note", { name: $("n_name").value, text: $("n_text").value }); const kept = $("n_text").value.trim();
+    currentNote = kept ? r.name : null; flash($("noteSaved"), kept ? "Saved" : "Deleted"); if (!kept) $("n_name").value = ""; await refresh(); }
+  catch (e) { flash($("noteSaved"), e.message, true); }
+};
+
+// ---------------------------------------------------------------- looks
+function renderLooks() {
+  const key = S.look + "|" + S.looks.map(l => l.id).join(",") + "|" + S.character.voice + "|" + JSON.stringify(S.character.cloud || {});
+  if ($("lookGrid").dataset.key === key) return;
+  $("lookGrid").dataset.key = key;
+  $("lookGrid").innerHTML = S.looks.map(l => {
+    const on = l.id === S.look, v = l.voice || {};
+    const local = on ? S.character.voice : v.local, cloud = on ? ((S.character.cloud || {}).voice || S.cloud_defaults.voice) : v.cloud;
+    return `<div class="look${on ? " on" : ""}">
+      <div class="pics">${["neutral", "happy", "laughing"].map(m => `<img src="/look/${esc(l.id)}/${m}.png" alt="">`).join("")}</div>
+      <div class="body"><div class="t">${esc(l.name)}<span class="pr">${esc(l.pronouns || "")}</span></div>
+        <div class="about">${esc(l.about || "")}</div>
+        <dl><dt>Local voice</dt><dd>${esc(local || "–")}${(on ? S.character.voice_pitch : v.pitch) && (on ? S.character.voice_pitch : v.pitch) != 1 ? ` · pitch ${on ? S.character.voice_pitch : v.pitch}` : ""}</dd>
+          <dt>Cloud 1 voice</dt><dd>ElevenLabs ${esc(cloud || "–")}</dd></dl>
+        <div class="actions">${on ? `<button class="btn" disabled>In use</button><button class="btn out" onclick="hearLook()">Hear it</button>`
+          : `<button class="btn out" onclick="useLook('${esc(l.id)}')">Use this look</button>`}</div>
+      </div></div>`;
+  }).join("");
+}
+async function useLook(id) {
+  try { await api("/api/look", { id }); charLoaded = false; $("faceGrid").dataset.names = ""; lastMood = ""; await refresh(); }
+  catch (e) { alert(e.message); }
+}
+async function hearLook() {
+  try { const r = await api("/api/voice", { text: `Hey, I'm ${S.character.name}. Welcome to 97KoboLab!` }); $("speak").checked = true; play(r.audio); }
+  catch (e) { alert(e.message); }
+}
+
+// ---------------------------------------------------------------- faces
+function renderFaces() {
+  const grid = $("faceGrid"), names = S.faces.join("|");
+  if (grid.dataset.names === names) return;
+  grid.dataset.names = names; grid.innerHTML = "";
+  [...new Set([...S.emotions, ...S.faces])].sort().forEach(n => {
+    const d = document.createElement("div"); d.className = "face"; d.title = `Replace ${n}.png`;
+    d.innerHTML = S.faces.includes(n) ? `<img src="/look/${esc(S.look)}/${n}.png?${Date.now()}" alt="">` : `<div class="plus">+</div>`;
+    const l = document.createElement("div"); l.textContent = n.replace("_", " "); d.append(l);
+    d.onclick = () => { faceTarget = n; $("faceFile").click(); }; grid.append(d);
+  });
+}
+$("faceFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f || !faceTarget) return;
+  try { await api("/api/face?name=" + faceTarget, await f.arrayBuffer(), true); $("faceGrid").dataset.names = ""; lastMood = ""; refresh(); }
+  catch (err) { alert(err.message); }
+  e.target.value = "";
+};
+
+// ---------------------------------------------------------------- cloud setup
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = async () => {
+  try { await api("/api/mode", { mode: b.dataset.go }); refresh(); } catch (e) { alert(e.message); }
+});
+$("xzServer").oninput = () => $("xzServer").dataset.touched = "1";
+$("xzServerSave").onclick = async () => {
+  try { await api("/api/xiaozhi", { action: "server", url: $("xzServer").value }); delete $("xzServer").dataset.touched; flash($("xzSaved"), "Saved"); refresh(); }
+  catch (e) { flash($("xzSaved"), e.message, true); }
+};
+$("xzReset").onclick = async () => {
+  if (!confirm("Forget this device? Next time you connect Cloud 2 you'll get a new code to add in the xiaozhi.me console.")) return;
+  try { await api("/api/xiaozhi", { action: "reset" }); flash($("xzSaved"), "Forgotten. Connect again for a new code."); refresh(); }
+  catch (e) { flash($("xzSaved"), e.message, true); }
+};
+
+// ---------------------------------------------------------------- keys
+document.querySelectorAll("[data-key]").forEach(b => b.onclick = async () => {
+  const name = b.dataset.key, input = $("k_" + name);
+  try { await api("/api/key", { name, value: input.value }); input.value = ""; refresh(); } catch (e) { alert(e.message); }
+});
+
+// ---------------------------------------------------------------- log
+async function pollLog() {
+  try { const r = await api("/api/log?after=" + logAfter);
+    if (r.lines.length) { const box = $("logBox"), atEnd = box.scrollTop + box.clientHeight > box.scrollHeight - 30;
+      r.lines.forEach(([n, line]) => { logAfter = n; box.append(line + "\n"); }); if (atEnd) box.scrollTop = 1e9; } }
+  catch {}
+}
+
+route(); refresh().then(refreshStats); pollLog();
+setInterval(refresh, 2000); setInterval(refreshStats, 5000); setInterval(pollLog, 1500);
+</script>
+</body>
+</html>

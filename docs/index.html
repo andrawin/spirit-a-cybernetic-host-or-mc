@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spirit flasher · 97KoboLab</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  @font-face { font-family: Jupiteroid; src: url(fonts/Jupiteroid-Regular.woff2) format("woff2"); }
+  @font-face { font-family: Blaec; src: url(fonts/Blaec-Regular.woff2) format("woff2"); }
+  body { margin: 0; background: #f6f7f9; color: #202124; font: 16px/1.55 Jupiteroid, system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 24px 64px; }
+  .brand { font: 22px Blaec, sans-serif; letter-spacing: .03em; }
+  .tag { color: #5f6368; font-size: 14px; }
+  h1 { font-size: 34px; font-weight: 400; margin: 28px 0 6px; }
+  .card { background: #fff; border: 1px solid #dadce0; border-radius: 10px; padding: 24px 26px; margin-top: 24px; }
+  .faces { display: flex; gap: 10px; background: #1d2220; border-radius: 10px; padding: 14px; justify-content: center;
+           background-image: radial-gradient(circle at 50% 60%, rgba(132,48,206,.45), transparent 65%); }
+  .faces img { width: 30%; max-width: 150px; image-rendering: pixelated; }
+  ol { padding-left: 22px; } li { margin: 8px 0; }
+  code { background: #f1f3f4; padding: 1px 6px; border-radius: 4px; font-size: 14px; }
+  esp-web-install-button button[slot=activate] { background: #8430ce; color: #fff; border: 0; border-radius: 6px; padding: 12px 24px; font: 700 16px Jupiteroid, sans-serif; cursor: pointer; }
+  .warn { background: #fef7e0; color: #7a4100; border-radius: 8px; padding: 12px 16px; font-size: 14px; }
+  a { color: #8430ce; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">97KOBOLAB</div>
+  <div class="tag">Audiovisual Art + Tech Lab · Blok M, Jakarta</div>
+  <h1>Flash your spirit</h1>
+  <p>Put the spirit firmware on an ESP32-S3 N16R8 board with a 1.8" ST7735 screen, straight from this page. No Arduino needed.</p>
+  <div class="faces"><img src="kora.png" alt="KORA"><img src="neon.png" alt="Neon"><img src="static.png" alt="Static"></div>
+
+  <div class="card">
+    <ol>
+      <li>Use <b>Chrome</b> or <b>Edge</b> on a laptop.</li>
+      <li>Plug the board in with a <b>data</b> USB cable. If the board has two USB ports, use the one marked <b>COM</b> or <b>UART</b>.</li>
+      <li>Click the button, pick the port (often <code>USB Serial</code>, <code>CH340</code> or <code>usbserial</code>) and choose <b>Install</b>.</li>
+      <li>When it finishes, the board shows <b>SETUP</b>. Join its <code>Spirit-XXXX</code> Wi-Fi and open <code>192.168.4.1</code> to set your Wi-Fi and spirit name.</li>
+    </ol>
+    <p><esp-web-install-button manifest="manifest.json">
+      <button slot="activate">Connect and flash</button>
+      <span slot="unsupported" class="warn">This browser can't talk to USB. Open this page in Chrome or Edge on a laptop.</span>
+      <span slot="not-allowed" class="warn">Open this page over https.</span>
+    </esp-web-install-button></p>
+    <p class="tag">No port in the list? Try another cable (many are charge-only), or install the CH340 driver.</p>
+  </div>
+
+  <p class="tag" style="margin-top:28px">Then install the brain on your laptop: <a href="https://github.com/andrawin/spirit-a-cybernetic-host-or-mc">github.com/andrawin/spirit-a-cybernetic-host-or-mc</a></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "Static",
+  "pronouns": "they/them",
+  "about": "A lime asymmetric bob with a shaved side, one antenna and glowing wires.",
+  "voice": {
+    "local": "af_sky+am_puck",
+    "pitch": 1.0,
+    "speed": 1.05,
+    "cloud": "River"
+  }
+}
