@@ -127,30 +127,40 @@ def ask_claude(history):
     key = env_key("ANTHROPIC_API_KEY")
     if not key:
         raise RuntimeError("ANTHROPIC_API_KEY is not set")
+    # Newer Claude models think before answering by default. That thinking counts against
+    # max_tokens and adds delay, so turn it off for quick spoken replies.
     body = {"model": CHARACTER["model"], "max_tokens": 160, "stream": True,
-            "system": system_prompt(), "messages": history}
-    req = urllib.request.Request("https://api.anthropic.com/v1/messages", json.dumps(body).encode(),
-                                 {"Content-Type": "application/json", "x-api-key": key,
-                                  "anthropic-version": "2023-06-01", **UA})
-    got, stop = False, None
-    try:
-        with open_retry(req, 60) as r:
-            for line in r:
-                if not line.startswith(b"data:"):
-                    continue
-                event = json.loads(line[5:])
-                if event.get("type") == "content_block_delta":
-                    text = event["delta"].get("text", "")
-                    got = got or bool(text.strip())
-                    yield text
-                elif event.get("type") == "message_delta":
-                    stop = event.get("delta", {}).get("stop_reason")
-                elif event.get("type") == "error":
-                    raise RuntimeError(event["error"].get("message", "Claude error"))
-        if not got:
-            print(f"  (Claude sent back no words, stop reason: {stop})")
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(api_error(e, "Claude"))
+            "system": system_prompt(), "messages": history, "thinking": {"type": "disabled"}}
+    for attempt in (1, 2):
+        req = urllib.request.Request("https://api.anthropic.com/v1/messages", json.dumps(body).encode(),
+                                     {"Content-Type": "application/json", "x-api-key": key,
+                                      "anthropic-version": "2023-06-01", **UA})
+        got, stop = False, None
+        try:
+            with open_retry(req, 60) as r:
+                for line in r:
+                    if not line.startswith(b"data:"):
+                        continue
+                    event = json.loads(line[5:])
+                    if event.get("type") == "content_block_delta":
+                        text = event["delta"].get("text", "")   # thinking blocks carry no "text"
+                        got = got or bool(text.strip())
+                        yield text
+                    elif event.get("type") == "message_delta":
+                        stop = event.get("delta", {}).get("stop_reason")
+                    elif event.get("type") == "error":
+                        raise RuntimeError(event["error"].get("message", "Claude error"))
+            if not got:
+                print(f"  (Claude sent back no words, stop reason: {stop})")
+            return
+        except urllib.error.HTTPError as e:
+            msg = api_error(e, "Claude")
+            if attempt == 1 and e.code == 400 and "thinking" in msg.lower():
+                # This model can't turn thinking off: let it think, with room to answer after.
+                body.pop("thinking")
+                body["max_tokens"] = 1500
+                continue
+            raise RuntimeError(msg)
 
 
 def ask_ollama(history):
