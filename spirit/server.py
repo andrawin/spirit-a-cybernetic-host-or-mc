@@ -25,6 +25,15 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 PORT = 5097 + 100          # 5197, so it can run next to KORENGINE on 5097
 DISCOVERY_PORT = 5198
+
+
+def same_name(asked, name):
+    """The board asks 'spirit? NAME'. Match ignoring case, spaces, digits and dashes,
+    so a board set to KORA97 still finds a server whose character is called KORA."""
+    letters = lambda t: re.sub(r"[^a-z]", "", t.lower())
+    if not asked.lower().startswith("spirit?"):
+        return False
+    return letters(asked[7:]) == letters(name) != ""
 OLLAMA = "http://127.0.0.1:11434"
 RATE = 16000               # audio rate used by the board, both directions
 FACE_W, FACE_H = 128, 104  # top part of the 128x160 screen
@@ -1044,7 +1053,7 @@ def answer_discovery():
         except OSError:
             continue
         want = data.decode("ascii", "ignore").strip()
-        if want.lower() == f"spirit? {CHARACTER['name']}".lower():
+        if same_name(want, CHARACTER['name']):
             s.sendto(f"SPIRIT! {PORT}".encode(), addr)
             print(f"[{addr[0]}] board found us")
 
